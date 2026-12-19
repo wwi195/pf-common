@@ -59,10 +59,13 @@
     }, WAIT_MS);
   }
 
+  // 12/20 オーナー：営業終了の回転数ではオート中でも一旦止まり、各機種の営業終了画面（はい＝居座る／いいえ）で選ぶ。
+  // 居座ったら、それ以降は止まらない（各機種の eigyoAlertShown）。自動で進める処理は止めておく（プルダウン追加時に使う）
+  const AUTO_PROCEED = false;
   const orig = window.setState;
   window.setState = function () {
     const r = orig.apply(this, arguments);
-    if (arguments[0] === D.alertState) handleAlert();
+    if (AUTO_PROCEED && arguments[0] === D.alertState) handleAlert();
     return r;
   };
 
