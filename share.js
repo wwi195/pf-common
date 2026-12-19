@@ -590,6 +590,10 @@ html.share-capturing .result-card::before,html.share-capturing .payout-row::befo
   // 画像（1枚〜複数枚）のプレビューと共有ボタン
   function openModal(blobs, text) {
     closeModal();
+    // 冒頭に空行2つ：投稿する人が自分のコメントを書き足せるように（オーナー 12/19）
+    text = `
+
+${text}`;
     const stamp = Date.now();
     const files = blobs.map((b, i) => new File([b], `simulator-${stamp}${blobs.length > 1 ? `-${i + 1}` : ''}.png`, { type: 'image/png' }));
     const urls = blobs.map((b) => URL.createObjectURL(b));

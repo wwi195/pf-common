@@ -32,7 +32,7 @@
   let paused = false;
   let timer = null;
   let held = false;        // 共有カード表示中
-  let wantAuto = true;     // 2択画面の切り替え（初期値ON）
+  let wantAuto = !A.defaultOff; // 2択画面の切り替え。演出がある台は PF_AUTO.defaultOff: true で初期OFF（オーナー 12/19）
 
   const css = document.createElement('style');
   css.textContent = `
