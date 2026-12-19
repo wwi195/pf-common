@@ -362,6 +362,7 @@ const ResultCards = (() => {
   }
 
   function hit(n, rate, unit = '回転', label = '初当たり', quick = true) {
+    if (label === '初当たり' && rate > 0 && typeof window !== 'undefined') window.PF_HIT_RATE = rate; // 記念カード（甘デジ判定）用
     if (n < 1 || !(rate > 0 && rate < 1)) return;
     // 第n回転での当選は、直前のn-1回転だけが外れ。
     drought(n - 1, rate, unit, label);
@@ -410,9 +411,17 @@ const ResultCards = (() => {
 // ---- 回転数の記念カード：10万・100万・200万・300万…回転でオート中でも止めてカードを出す（オーナー 2026-12-20） ----
 // 各機種の game（script.js の const game）を画面が変わるたびに見る。何十万回転も回すと履歴の棒グラフが重くなるので、描く前に50本へ切る。
 const PF_HISTORY_MAX = 50;
+// 甘デジ（通常時の当たり確率が1/100以上に軽い台）は1万回転でもカードを出す（オーナー 2026-12-20）
+function pfHitRate() {
+  if (typeof window !== 'undefined' && window.PF_HIT_RATE > 0) return window.PF_HIT_RATE;
+  if (typeof P_NORMAL_HIT !== 'undefined' && P_NORMAL_HIT > 0) return P_NORMAL_HIT;
+  if (typeof P_TOTAL_HIT !== 'undefined' && P_TOTAL_HIT > 0) return P_TOTAL_HIT;
+  return 0;
+}
 function pfMilestoneFor(spins) {
   if (spins >= 1000000) return Math.floor(spins / 1000000) * 1000000;
   if (spins >= 100000) return 100000;
+  if (spins >= 10000 && pfHitRate() >= 1 / 100) return 10000;
   return 0;
 }
 function pfMilestoneLabel(m) {
