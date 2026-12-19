@@ -42,3 +42,8 @@ details.pf-fold .pf-nav h3 { display: none; }
 /* ボタン連打でズームしないように（ダブルタップ拡大を止める。ピンチ拡大はできる） */
 html, body, button, a, select, summary { touch-action: manipulation; }
 #title-bar.pf-one-line { white-space: nowrap; overflow: hidden; }
+
+/* ST・時短・電サポの残り回数：全機種共通の書式（オーナー 2026-12-19）。
+   「ST残り ○ 回」の文字は16px、数字は32pxの太字。数字の色は各機種の色のまま */
+#main-screen p:has(> #st-remaining-num) { font-size: 16px; margin-top: 0; }
+#main-screen #st-remaining-num { font-size: 32px; font-weight: bold; font-variant-numeric: tabular-nums; }
