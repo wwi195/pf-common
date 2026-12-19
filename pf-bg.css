@@ -1,0 +1,42 @@
+/* pf-bg.css — 背景の柄（2026-12-19・柄はCodex作）
+   使い方：<html data-pf-bg="horror|fantasy|online|robot|sea|storm|moe"> ＋ このCSSを読む。
+   柄は画面に固定した1枚の絵（bg/<名前>.svg）。動きは transform だけ＝スマホでも軽い。
+   数字やボタンのある場所（#main-screen）は無地のパネルにして柄を通さない。 */
+html[data-pf-bg] body { background: #07070a; }
+html[data-pf-bg] body::before {
+  content: '';
+  position: fixed;
+  inset: -8%;
+  z-index: -1;
+  background: center / cover no-repeat;
+  transform-origin: 50% 45%;
+  will-change: transform;
+  pointer-events: none;
+}
+html[data-pf-bg="horror"]  body::before { background-image: url(bg/horror.svg);  animation: pfbg-drip 9s ease-in-out infinite; }
+html[data-pf-bg="fantasy"] body::before { background-image: url(bg/fantasy.svg); animation: pfbg-spin 40s linear infinite; }
+html[data-pf-bg="online"]  body::before { background-image: url(bg/online.svg);  animation: pfbg-warp 3.2s cubic-bezier(.5,0,1,1) infinite; }
+html[data-pf-bg="robot"]   body::before { background-image: url(bg/robot.svg);   animation: pfbg-slide 14s ease-in-out infinite; }
+html[data-pf-bg="sea"]     body::before { background-image: url(bg/sea.svg);     animation: pfbg-sway 7s ease-in-out infinite; }
+html[data-pf-bg="storm"]   body::before { background-image: url(bg/storm.svg);   animation: pfbg-sway 6s ease-in-out infinite; }
+html[data-pf-bg="moe"]     body::before { background-image: url(bg/moe.svg);     animation: pfbg-float 10s ease-in-out infinite; }
+
+@keyframes pfbg-drip  { 0%,100% { transform: translateY(-3%) scale(1.02); } 50% { transform: translateY(4%) scale(1.06) skewX(-2deg); } }
+@keyframes pfbg-spin  { to { transform: rotate(360deg) scale(1.15); } }
+@keyframes pfbg-warp  { 0% { transform: scale(1); opacity: .55; } 80% { opacity: 1; } 100% { transform: scale(1.35); opacity: .2; } }
+@keyframes pfbg-slide { 0%,100% { transform: translate(-2%,-2%); } 50% { transform: translate(2%,2%); } }
+@keyframes pfbg-sway  { 0%,100% { transform: translateX(-3%) skewY(1.5deg); } 50% { transform: translateX(3%) skewY(-1.5deg); } }
+@keyframes pfbg-float { 0%,100% { transform: translateY(4%) scale(1.03); } 50% { transform: translateY(-4%) scale(1.07) rotate(2deg); } }
+@media (prefers-reduced-motion: reduce) { html[data-pf-bg] body::before { animation: none; } }
+
+/* 柄を見せる：アプリの地は透明に、数字の場所はパネルに */
+html[data-pf-bg] #app { background: transparent; }
+html[data-pf-bg] #main-screen {
+  background: rgba(14, 14, 18, .94);
+  border-radius: 16px;
+  margin: 10px 8px;
+  padding: 4px 0 10px;
+  border: 1px solid rgba(255, 255, 255, .12);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .55);
+}
+html[data-pf-bg] #pf-tabs { padding: 0 8px; }
