@@ -1,0 +1,36 @@
+/* pf-theme.css — イメージカラー5パターン（オーナー 2026-12-19）
+   各機種は <html data-pf-theme="red|blue|purple|gold|green"> を付けるだけ。
+   濃い（--pf-dk）／メイン（--pf-main）／薄い（--pf-lt）の3段。部品の色（文字のグレー・枠線）は共通。 */
+html[data-pf-theme="red"]    { --pf-dk: #8b0d1a; --pf-main: #d7263d; --pf-lt: #ffb3bd; }
+html[data-pf-theme="blue"]   { --pf-dk: #123a7a; --pf-main: #2f7de1; --pf-lt: #a9d1ff; }
+html[data-pf-theme="purple"] { --pf-dk: #3b1a5e; --pf-main: #8a4fd8; --pf-lt: #d8c2ff; }
+html[data-pf-theme="gold"]   { --pf-dk: #5a3f08; --pf-main: #d4a017; --pf-lt: #ffe58a; }
+html[data-pf-theme="green"]  { --pf-dk: #0c4a4a; --pf-main: #14a38b; --pf-lt: #a6f0dc; }
+
+/* START（丸ボタン） */
+html[data-pf-theme] .btn-start {
+  background: radial-gradient(circle at 35% 35%, var(--pf-lt), var(--pf-main) 45%, var(--pf-dk));
+  /* 縁（border）は機種ごとの今の枠を残す（オーナー 12/19） */
+  color: #fff;
+  box-shadow: 0 0 22px color-mix(in srgb, var(--pf-main) 55%, transparent);
+}
+/* 進むボタン */
+html[data-pf-theme] .btn-action {
+  background: linear-gradient(135deg, var(--pf-main), var(--pf-dk));
+  border-color: var(--pf-lt);
+  color: #fff;
+}
+/* RUSH中の回転ボタン */
+html[data-pf-theme] .btn-rush-spin:not(:disabled) {
+  border-color: var(--pf-main);
+}
+/* 画面の枠・画像の枠 */
+html[data-pf-theme] .screen { border-color: var(--pf-main); }
+html[data-pf-theme] .enzoku-img { border-color: var(--pf-main); }
+/* 上のヘッダーとタブ */
+html[data-pf-theme] #pf-hero,
+html[data-pf-theme] .pf-hero { border-color: var(--pf-main); }
+html[data-pf-theme] #pf-tabs .pf-tab > summary { border-color: var(--pf-main); }
+html[data-pf-theme] #pf-tabs .pf-tab[open] > summary { color: var(--pf-lt); }
+/* 2択画面（通常時から／RUSHから） */
+html[data-pf-theme] .pfs-normal { background: linear-gradient(135deg, var(--pf-main), var(--pf-dk)); border-color: var(--pf-lt); }
