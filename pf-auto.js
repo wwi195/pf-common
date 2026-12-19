@@ -100,7 +100,9 @@
       return;
     }
     const h = A.steps && A.steps[s];
-    if (h) later(RESULT_MS, () => press(h, s, 0));
+    // 結果画面を見せる時間。機種ごとに resultMs(state) で長くできる（鬼がかり2の6000ボーナスなど）
+    const ms = (A.resultMs && A.resultMs(s)) || RESULT_MS;
+    if (h) later(ms, () => press(h, s, 0));
   }
 
   function start() { on = true; paused = false; held = false; paint(); step(A.state()); }
