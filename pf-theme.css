@@ -1,11 +1,12 @@
-/* pf-theme.css — イメージカラー5パターン（オーナー 2026-12-19）
-   各機種は <html data-pf-theme="red|blue|purple|gold|green"> を付けるだけ。
+/* pf-theme.css — イメージカラー6パターン（オーナー 2026-12-19、pink は 12-20 追加）
+   各機種は <html data-pf-theme="red|blue|purple|gold|green|pink"> を付けるだけ。
    濃い（--pf-dk）／メイン（--pf-main）／薄い（--pf-lt）の3段。部品の色（文字のグレー・枠線）は共通。 */
 html[data-pf-theme="red"]    { --pf-dk: #8b0d1a; --pf-main: #d7263d; --pf-lt: #ffb3bd; }
 html[data-pf-theme="blue"]   { --pf-dk: #123a7a; --pf-main: #2f7de1; --pf-lt: #a9d1ff; }
 html[data-pf-theme="purple"] { --pf-dk: #3b1a5e; --pf-main: #8a4fd8; --pf-lt: #d8c2ff; }
 html[data-pf-theme="gold"]   { --pf-dk: #5a3f08; --pf-main: #d4a017; --pf-lt: #ffe58a; }
 html[data-pf-theme="green"]  { --pf-dk: #0c4a4a; --pf-main: #14a38b; --pf-lt: #a6f0dc; }
+html[data-pf-theme="pink"]   { --pf-dk: #8a1d5c; --pf-main: #e0479e; --pf-lt: #ffc2e0; }
 
 /* START（丸ボタン） */
 html[data-pf-theme] .btn-start {
