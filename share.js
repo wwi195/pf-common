@@ -29,6 +29,83 @@ const Share = (() => {
     }
     injectStyle();
     watch();
+    titleButton();
+  }
+
+  // ---- 機種名の右の「共有」ボタン（オーナー 2026-12-19 A案）----
+  // 今の画面を見出し付きの画像で共有。まだ打っていない時は、紹介画像＋リンク
+  function titleButton() {
+    const bar = document.getElementById('title-bar');
+    if (!bar || document.getElementById('title-share')) return;
+    bar.classList.add('has-share');
+    const b = document.createElement('button');
+    b.id = 'title-share';
+    b.type = 'button';
+    b.className = 'share-btn small';
+    b.textContent = '📤 共有';
+    b.addEventListener('click', shareNow);
+    bar.appendChild(b);
+  }
+  function played() {
+    const hits = document.getElementById('total-hit-count') || document.getElementById('pf-hits');
+    const S = window.PFStats;
+    return (hits && numOf(hits.textContent) > 0) || (S && S.best() > 0);
+  }
+  function shareNow() {
+    track('title');
+    const start = document.getElementById('pf-start');
+    const startShown = start && start.offsetParent !== null;
+    if (!startShown && played() && document.getElementById('main-screen')) {
+      shoot('#main-screen', 'プレイ中の画面');
+      return;
+    }
+    const c = introImage();
+    c.toBlob((blob) => openModal([blob], [
+      `【${cfg.machine}】シミュレーター`,
+      '無料・登録なしで、確率どおりに打てる。何回に1回の大当たり・一撃を自分で体験',
+      '#パチンコシミュレーター',
+    ].join('\n')), 'image/png');
+  }
+  // 打つ前に共有した時の紹介画像（横:縦＝4:5）
+  function introImage() {
+    const W = 800, H = 1000, s = W / 400;
+    const font = "'Hiragino Kaku Gothic ProN','Noto Sans JP',sans-serif";
+    const c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    const ctx = c.getContext('2d');
+    const g = ctx.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, '#1d1d2e');
+    g.addColorStop(1, '#3a1430');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(255,255,255,.7)';
+    ctx.font = `bold ${14 * s}px ${font}`;
+    ctx.fillText('無料パチンコシミュレーター', W / 2, 120 * s);
+    ctx.fillStyle = '#fff';
+    let fs = 30;
+    ctx.font = `900 ${fs * s}px ${font}`;
+    while (fs > 16 && ctx.measureText(cfg.machine).width > W - 40 * s) { fs -= 1; ctx.font = `900 ${fs * s}px ${font}`; }
+    ctx.fillText(cfg.machine, W / 2, 175 * s);
+    ctx.fillStyle = '#ffd54a';
+    ctx.font = `900 ${24 * s}px ${font}`;
+    ctx.fillText('確率どおりに打てる', W / 2, 260 * s);
+    ctx.fillStyle = '#e8e8f0';
+    ctx.font = `bold ${15 * s}px ${font}`;
+    ['何回に1回、大当たりする？', '一撃1万発はどれくらいレア？', 'お金もかからず、登録もいらない'].forEach((t, i) => ctx.fillText(t, W / 2, (320 + i * 30) * s));
+    ctx.fillStyle = '#d7263d';
+    const bw = 220 * s, bh = 44 * s, bx = (W - bw) / 2, by = 420 * s;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(bx, by, bw, bh, 22 * s); else ctx.rect(bx, by, bw, bh);
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.font = `900 ${18 * s}px ${font}`;
+    ctx.fillText('スマホでそのまま打てる', W / 2, by + bh / 2);
+    ctx.fillStyle = '#7cc4ff';
+    ctx.font = `bold ${12 * s}px ${font}`;
+    ctx.fillText(cfg.url, W / 2, 490 * s, W - 30 * s);
+    return c;
   }
 
   // 画面から0.1%未満の確率・発生率の行を拾う（「○%」と「確率」「発生率」が同じ行にあるもの）
@@ -161,6 +238,8 @@ const Share = (() => {
 #share-modal .sh-close{background:transparent;border:1px solid #888;color:#ccc;}
 html.share-capturing .gacha-title .gt-name::after,html.share-capturing .gacha-title .gt-rays{display:none!important;}
 html.share-capturing .result-card::before,html.share-capturing .payout-row::before,html.share-capturing .payout-row::after{display:none!important;}
+#title-bar.has-share{position:relative;padding-right:84px;}
+#title-share{position:absolute;right:8px;top:50%;transform:translateY(-50%);margin:0;padding:5px 12px;font-size:12px;}
 #share-modal .sh-note{color:#bbb;font-size:12px;text-align:center;max-width:380px;line-height:1.5;}
 `;
     document.head.appendChild(st);
@@ -212,13 +291,15 @@ html.share-capturing .result-card::before,html.share-capturing .payout-row::befo
       if (v > 0 && (pMin === null || v < pMin)) pMin = v;
     });
     // 一言は「この画面の結果」で決める（画面に出玉が無い時は最高出玉で）
-    return { best, mochi, chain, pMin, phrase: phraseOf(screenBalls || best, chain, pMin) };
+    const ongoing = /連チャン中|連目/.test(txt); // RUSH中（まだ終わっていない）なら「単発…」にしない
+    return { best, mochi, chain, pMin, ongoing, phrase: phraseOf(screenBalls || best, chain, pMin, ongoing) };
   }
   function pctShort(v) { return v >= 1 ? String(Math.round(v * 10) / 10) : v >= 0.1 ? v.toFixed(1) : v.toPrecision(1); }
-  function phraseOf(best, chain, pMin) {
+  function phraseOf(best, chain, pMin, ongoing) {
     if (pMin !== null && pMin <= 1) return `${pctShort(pMin)}%の異次元`;
     if (best >= 10000) return `${Math.floor(best / 10000)}万発超え！`;
     if (pMin !== null && pMin <= 5) return `${pctShort(pMin)}%の選ばれし者`;
+    if (ongoing) return chain > 0 ? `${chain}連チャン中！` : 'RUSH中！';
     if (chain === 1) return '単発…';
     if (chain >= 2) return `${chain}連チャン！`;
     return '';
@@ -306,7 +387,7 @@ html.share-capturing .result-card::before,html.share-capturing .payout-row::befo
     ctx.font = `bold ${16 * s}px ${font}`;
     const parts = [];
     if (info.mochi !== null) parts.push(`持ち玉 ${info.mochi.toLocaleString()}玉`);
-    if (info.chain > 0) parts.push(`${info.chain}連チャン`);
+    if (info.chain > 0) parts.push(`${info.chain}連チャン${info.ongoing ? '中' : ''}`);
     ctx.fillText(parts.join('　｜　'), pad, 107 * s);
     ctx.fillStyle = 'rgba(255,255,255,.55)';
     ctx.font = `bold ${11 * s}px ${font}`;
@@ -476,7 +557,7 @@ html.share-capturing .result-card::before,html.share-capturing .payout-row::befo
       }
       // 本文の1行目も見出しと同じ中身（最高出玉・一言／持ち玉・連チャン）
       const head = [`【${cfg.machine}】`, info.best > 0 ? `最高${info.best.toLocaleString()}発` : '', info.phrase].filter(Boolean).join(' ');
-      const sub = [info.mochi !== null ? `持ち玉${info.mochi.toLocaleString()}玉` : '', info.chain > 0 ? `${info.chain}連チャン` : ''].filter(Boolean).join('／');
+      const sub = [info.mochi !== null ? `持ち玉${info.mochi.toLocaleString()}玉` : '', info.chain > 0 ? `${info.chain}連チャン${info.ongoing ? '中' : ''}` : ''].filter(Boolean).join('／');
       const text = [
         head,
         sub,
