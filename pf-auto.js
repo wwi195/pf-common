@@ -9,7 +9,7 @@
    各機種は script.js の後で window.PF_AUTO を定義してから、このファイルを読む：
    window.PF_AUTO = {
      state: () => game.state,
-     normalIdle: 'normal_idle', rushIdle: 'rush_idle',
+     normalIdle: 'normal_idle', rushIdle: 'rush_idle',   // RUSHが1回ずつ進む型（ST消化なし）なら rushIdle は書かず steps に入れる
      normalSkip()     // 画面が変わる（当たり・営業終了など）まで通常回転を回す
      stRemaining()    // ST残り回数
      rushFast()       // 高速消化（残り10回で止まって rushIdle に戻る）
@@ -79,7 +79,7 @@
     if ((A.pauseStates || []).includes(s)) { on = false; paused = true; clearTimeout(timer); paint(); return; }
     if (window.PF_RUSH_ONLY && (A.rushEndStates || []).includes(s)) { stop(); return; }
     if (s === A.normalIdle) { later(150, () => A.normalSkip()); return; }
-    if (s === A.rushIdle) {
+    if ([].concat(A.rushIdle || []).includes(s)) {   // rushIdle は1つでも配列でも可（SAOは sr_idle／wou_idle）
       if (A.fastBusy && A.fastBusy()) return;              // 高速消化が終われば rushIdle に戻ってくる
       if (A.stRemaining() > SLOW_LEFT) later(400, () => A.rushFast());
       else later(SLOW_MS, () => A.rushSpin());
