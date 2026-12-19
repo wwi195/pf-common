@@ -9,6 +9,9 @@
   const num = (t) => { const m = String(t || '').replace(/,/g, '').match(/\d+/); return m ? +m[0] : 0; };
   const fmt = (n) => n.toLocaleString();
   let best = 0;
+  let lastChain = 0;   // 直近のRUSHの連チャン数（共有画像の見出しに使う）
+  // 共有画像（share.js）の見出し用：最高出玉・直近の連チャン数
+  window.PFStats = { best: () => best, chain: () => lastChain };
 
   function el(html) { const d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstChild; }
 
@@ -94,13 +97,14 @@
     if (typeof RC.chain === 'function') {
       const orig = RC.chain;
       RC.chain = function (n, balls) {
+        if (+n > 0) lastChain = Math.round(+n);
         if (+balls > best) { best = Math.round(+balls); window.__pfSync && window.__pfSync(); }
         return orig.apply(this, arguments);
       };
     }
     if (typeof RC.reset === 'function') {
       const origR = RC.reset;
-      RC.reset = function () { best = 0; window.__pfSync && window.__pfSync(); return origR.apply(this, arguments); };
+      RC.reset = function () { best = 0; lastChain = 0; window.__pfSync && window.__pfSync(); return origR.apply(this, arguments); };
     }
   }
 

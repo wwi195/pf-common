@@ -1,6 +1,7 @@
 'use strict';
 
 // ---- 結果共有（全機種共通の予定・2026-12-17 オーナー指示） ----
+// 画像の上には大きく「機種名・最高出玉・一言」、その下に「持ち玉・連チャン数」（2026-12-19）。
 // 共有ボタンを押すと、今見えている画面（リザルト・大当たり履歴など）をそのまま画像にし、
 // 上に機種名と見出し、下に日時・回転数とボーダー・0.1%未満の発生率・シミュレーターのURLを入れた帯を付ける。
 // 画像はプレビューを出してから、スマホの共有メニュー（X・LINEなど）で画像＋リンクを送る。
@@ -188,47 +189,140 @@ html.share-capturing .result-card::before,html.share-capturing .payout-row::befo
     return lines;
   }
 
-  // 撮った画面に、上（機種名・見出し）と下（日時・回転数・レア・URL）の帯を付ける
-  function compose(shot, title, rare) {
-    const W = shot.width;
+  // ---- 見出しの数字（オーナー 2026-12-19）：パッと見で分かるように、上に大きく ----
+  // 機種名・最高出玉・一言、その下に持ち玉と連チャン数
+  const numOf = (t) => { const m = String(t || '').replace(/,/g, '').match(/\d+/); return m ? +m[0] : 0; };
+  function stats(el) {
+    const S = window.PFStats || {};
+    const txt = (el && el.innerText) || '';
+    // 写す画面にある出玉（TOTAL・獲得など）と最高出玉の大きい方
+    let screenBalls = 0;
+    (txt.match(/(?:TOTAL|累計|総獲得|獲得出玉|獲得)\s*[:：]?\s*([\d,]+)\s*(?:個|発|球)/g) || [])
+      .forEach((m) => { screenBalls = Math.max(screenBalls, numOf(m)); });
+    const bestEl = document.getElementById('pf-best');
+    const best = Math.max(S.best ? S.best() : 0, bestEl ? numOf(bestEl.textContent) : 0, screenBalls);
+    const mochiEl = document.getElementById('mochi-dama') || document.getElementById('pf-mochi');
+    const mochi = mochiEl ? numOf(mochiEl.textContent) : null;
+    const chainM = txt.match(/(\d+)\s*連/);
+    const chain = chainM ? +chainM[1] : (S.chain ? S.chain() : 0);
+    // 画面にある一番珍しい％（発生率・確率・上位）
+    let pMin = null;
+    (txt.match(/(?:発生率|確率|上位)[^\d%\n]{0,12}([\d.]+)\s*%|([\d.]+)\s*%\s*(?:の|で|に)?\s*(?:確率|発生率)/g) || []).forEach((m) => {
+      const v = parseFloat((m.match(/([\d.]+)\s*%/) || [])[1]);
+      if (v > 0 && (pMin === null || v < pMin)) pMin = v;
+    });
+    // 一言は「この画面の結果」で決める（画面に出玉が無い時は最高出玉で）
+    return { best, mochi, chain, pMin, phrase: phraseOf(screenBalls || best, chain, pMin) };
+  }
+  function pctShort(v) { return v >= 1 ? String(Math.round(v * 10) / 10) : v >= 0.1 ? v.toFixed(1) : v.toPrecision(1); }
+  function phraseOf(best, chain, pMin) {
+    if (pMin !== null && pMin <= 1) return `${pctShort(pMin)}%の異次元`;
+    if (best >= 10000) return `${Math.floor(best / 10000)}万発超え！`;
+    if (pMin !== null && pMin <= 5) return `${pctShort(pMin)}%の選ばれし者`;
+    if (chain === 1) return '単発…';
+    if (chain >= 2) return `${chain}連チャン！`;
+    return '';
+  }
+
+  // 撮った画面に、上（機種名・最高出玉・一言／持ち玉・連チャン）と下（日時・回転数・レア・URL）の帯を付ける。
+  // Xのタイムラインで切れないよう、全体は横:縦＝4:5までに収める（画面が長い時は縮めて入れる）
+  function compose(shot, title, rare, info) {
+    const W = Math.max(800, shot.width);
     const s = W / 400; // 画面幅400pxを基準に文字の大きさを合わせる
     const pad = 14 * s;
     const font = "'Hiragino Kaku Gothic ProN','Noto Sans JP',sans-serif";
     const tmp = document.createElement('canvas').getContext('2d');
     const footer = [];
-    tmp.font = `bold ${13 * s}px ${font}`;
-    footer.push({ text: nowText(), color: '#ddd', size: 12 });
+    tmp.font = `bold ${12 * s}px ${font}`;
+    footer.push({ text: `${nowText()}　${title}`, color: '#ddd', size: 12 });
     const sp = spinText();
-    if (sp) footer.push({ text: sp, color: '#fff', size: 13 });
+    if (sp) footer.push({ text: sp, color: '#fff', size: 12 });
     const extra = cfg.footer ? cfg.footer() : '';
-    if (extra) footer.push({ text: extra, color: '#fff', size: 13 });
-    rare.forEach((r) => wrap(tmp, `★ ${r}`, W - pad * 2).forEach((t) => footer.push({ text: t, color: '#ffd54a', size: 13 })));
+    if (extra) footer.push({ text: extra, color: '#fff', size: 12 });
+    rare.forEach((r) => wrap(tmp, `★ ${r}`, W - pad * 2).forEach((t) => footer.push({ text: t, color: '#ffd54a', size: 12 })));
     footer.push({ text: cfg.url, color: '#7cc4ff', size: 12 });
-    const headH = 58 * s;
-    const lineH = 20 * s;
-    const footH = pad * 1.4 + footer.length * lineH;
+    const headH = 150 * s;
+    const lineH = 18 * s;
+    const footH = pad * 1.2 + footer.length * lineH;
+    // 画面の写し：横幅いっぱい。全体が4:5を超えるなら縮める（横幅の70%まで）、それでも長ければ上の部分だけ写す
+    const maxShotH = Math.max(W * 1.25 - headH - footH, W * 0.55);
+    let sw = W, sh = shot.height * (W / shot.width), cut = false;
+    if (sh > maxShotH) {
+      sw = Math.max(W * 0.7, W * (maxShotH / sh));
+      sh = shot.height * (sw / shot.width);
+      if (sh > maxShotH) { sh = maxShotH; cut = true; }
+    }
     const c = document.createElement('canvas');
     c.width = W;
-    c.height = headH + shot.height + footH;
+    c.height = Math.round(headH + sh + footH);
     const ctx = c.getContext('2d');
     ctx.fillStyle = '#0b0b10';
     ctx.fillRect(0, 0, W, c.height);
-    // 上の帯
-    const g = ctx.createLinearGradient(0, 0, W, 0);
+    // 上の帯（見出し）
+    const g = ctx.createLinearGradient(0, 0, W, headH);
     g.addColorStop(0, '#1d1d2e');
-    g.addColorStop(1, '#2b1630');
+    g.addColorStop(1, '#3a1430');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, headH);
-    ctx.fillStyle = '#fff';
-    ctx.font = `900 ${17 * s}px ${font}`;
     ctx.textBaseline = 'middle';
-    ctx.fillText(cfg.machine, pad, headH * 0.36);
-    ctx.fillStyle = '#ffd54a';
+    // 機種名
+    ctx.fillStyle = '#fff';
+    ctx.font = `900 ${18 * s}px ${font}`;
+    const name = wrap(ctx, cfg.machine, W - pad * 2)[0] || '';
+    ctx.fillText(name, pad, 22 * s);
+    // 最高出玉（特大）
+    const best = info.best > 0 ? info.best.toLocaleString() : '―';
     ctx.font = `bold ${13 * s}px ${font}`;
-    ctx.fillText(title, pad, headH * 0.74);
-    ctx.drawImage(shot, 0, headH);
+    ctx.fillStyle = '#ffd54a';
+    ctx.fillText('最高出玉', pad, 50 * s);
+    ctx.font = `900 ${40 * s}px ${font}`;
+    ctx.lineWidth = 4 * s;
+    ctx.strokeStyle = '#5e3d00';
+    const bx = pad + 64 * s;
+    ctx.strokeText(best, bx, 66 * s);
+    ctx.fillText(best, bx, 66 * s);
+    const bw = ctx.measureText(best).width;
+    ctx.font = `900 ${18 * s}px ${font}`;
+    ctx.fillText('発', bx + bw + 4 * s, 74 * s);
+    // 一言（赤い帯）
+    if (info.phrase) {
+      // 最高出玉の右に収まる大きさで（入りきらない時は文字を小さく）
+      const room = W - pad - (bx + bw + 30 * s) - 22 * s;
+      let fs = 20;
+      ctx.font = `900 ${fs * s}px ${font}`;
+      while (fs > 11 && ctx.measureText(info.phrase).width > room) { fs -= 1; ctx.font = `900 ${fs * s}px ${font}`; }
+      const pw = ctx.measureText(info.phrase).width + 22 * s;
+      const ph = (fs + 10) * s;
+      const px = W - pad - pw, py = 66 * s - ph / 2;
+      ctx.fillStyle = '#d7263d';
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(px, py, pw, ph, 8 * s); else ctx.rect(px, py, pw, ph);
+      ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.fillText(info.phrase, px + 11 * s, py + ph / 2 + 1 * s);
+    }
+    // 持ち玉・連チャン数
+    ctx.fillStyle = '#e8e8f0';
+    ctx.font = `bold ${16 * s}px ${font}`;
+    const parts = [];
+    if (info.mochi !== null) parts.push(`持ち玉 ${info.mochi.toLocaleString()}玉`);
+    if (info.chain > 0) parts.push(`${info.chain}連チャン`);
+    ctx.fillText(parts.join('　｜　'), pad, 107 * s);
+    ctx.fillStyle = 'rgba(255,255,255,.55)';
+    ctx.font = `bold ${11 * s}px ${font}`;
+    ctx.fillText('無料パチンコシミュレーター｜パチンコ深堀', pad, 136 * s);
+    // 画面の写し
+    const srcH = Math.min(shot.height, sh * (shot.width / sw));
+    ctx.drawImage(shot, 0, 0, shot.width, srcH, (W - sw) / 2, headH, sw, sh);
+    if (cut) {
+      const fade = ctx.createLinearGradient(0, headH + sh - 40 * s, 0, headH + sh);
+      fade.addColorStop(0, 'rgba(11,11,16,0)');
+      fade.addColorStop(1, 'rgba(11,11,16,1)');
+      ctx.fillStyle = fade;
+      ctx.fillRect(0, headH + sh - 40 * s, W, 40 * s);
+    }
     // 下の帯
-    let y = headH + shot.height + pad * 0.7 + lineH / 2;
+    let y = headH + sh + pad * 0.6 + lineH / 2;
     footer.forEach((f) => {
       ctx.fillStyle = f.color;
       ctx.font = `bold ${f.size * s}px ${font}`;
@@ -348,7 +442,7 @@ html.share-capturing .result-card::before,html.share-capturing .payout-row::befo
       },
     });
     document.documentElement.classList.remove('share-capturing');
-    const canvas = compose(shot, title, rare);
+    const canvas = compose(shot, title, rare, opts.info || stats(el));
     return new Promise((res) => canvas.toBlob(res, 'image/png'));
   }
 
@@ -374,13 +468,19 @@ html.share-capturing .result-card::before,html.share-capturing .payout-row::befo
     try {
       const rare = (opts.rare ? opts.rare : scanRare(el)).filter(Boolean);
       if (title.includes('{chain}')) title = title.replace('{chain}', chainIn(el));
-      const blobs = [await capture(selector, title, opts, rare)];
+      const info = stats(el);
+      const blobs = [await capture(selector, title, { ...opts, info }, rare)];
       for (const x of extraShots(title, opts)) {
-        const b = await capture(x.selector, x.title, { onclone: x.onclone }, []);
+        const b = await capture(x.selector, x.title, { onclone: x.onclone, info }, []);
         if (b) blobs.push(b);
       }
+      // 本文の1行目も見出しと同じ中身（最高出玉・一言／持ち玉・連チャン）
+      const head = [`【${cfg.machine}】`, info.best > 0 ? `最高${info.best.toLocaleString()}発` : '', info.phrase].filter(Boolean).join(' ');
+      const sub = [info.mochi !== null ? `持ち玉${info.mochi.toLocaleString()}玉` : '', info.chain > 0 ? `${info.chain}連チャン` : ''].filter(Boolean).join('／');
       const text = [
-        `【${cfg.machine}】${title}`,
+        head,
+        sub,
+        title,
         opts.summary || '',
         ...rare.map((r) => `★${r}`),
         '#パチンコシミュレーター',
