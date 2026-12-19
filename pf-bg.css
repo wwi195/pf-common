@@ -29,14 +29,21 @@ html[data-pf-bg="moe"]     body::before { background-image: url(bg/moe.svg);    
 @keyframes pfbg-float { 0%,100% { transform: translateY(4%) scale(1.03); } 50% { transform: translateY(-4%) scale(1.07) rotate(2deg); } }
 @media (prefers-reduced-motion: reduce) { html[data-pf-bg] body::before { animation: none; } }
 
-/* 柄を見せる：アプリの地は透明に、数字の場所はパネルに */
+/* 柄を見せる：アプリの地は透明に、数字や表のある場所はパネルに（暗い機種＝黒パネル／明るい機種＝白パネル） */
+html[data-pf-bg] body { --pf-panel: rgba(255, 255, 255, .96); --pf-panel-line: rgba(0, 0, 0, .10); }
+html[data-pf-bg] body.fx-dark { --pf-panel: rgba(14, 14, 18, .94); --pf-panel-line: rgba(255, 255, 255, .12); }
 html[data-pf-bg] #app { background: transparent; }
-html[data-pf-bg] #main-screen {
-  background: rgba(14, 14, 18, .94);
-  border-radius: 16px;
+html[data-pf-bg] #main-screen,
+html[data-pf-bg] #rush-stats-bar,
+html[data-pf-bg] #log-area,
+html[data-pf-bg] #hist-area,
+html[data-pf-bg] #slump-area {
+  background: var(--pf-panel);
+  border-radius: 14px;
   margin: 10px 8px;
-  padding: 4px 0 10px;
-  border: 1px solid rgba(255, 255, 255, .12);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, .55);
+  border: 1px solid var(--pf-panel-line);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .45);
 }
+html[data-pf-bg] #main-screen { padding: 4px 0 10px; }
 html[data-pf-bg] #pf-tabs { padding: 0 8px; }
+html[data-pf-bg] #pf-tabs .pf-tab { background: var(--pf-panel); border-radius: 12px; }
