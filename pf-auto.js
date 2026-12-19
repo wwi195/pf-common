@@ -5,6 +5,7 @@
    共有カードはオート中は0.5%以下の時だけ出る（card.js）。出たら一旦止まり、カードを閉じると再開。
    最初の2択画面の上に「オート ON／OFF」の切り替え（初期値ON）。ONのまま選ぶとそのままオートで始まる。
    「RUSHから打つ」ではRUSH終了画面で止まる（RUSH1回で完結）。
+   演出中でボタンが押せない間は待つ。自分の速さで進む演出（鬼の歩きなど）は機種側でオート中だけ省く。
 
    各機種は script.js の後で window.PF_AUTO を定義してから、このファイルを読む：
    window.PF_AUTO = {
@@ -42,9 +43,11 @@
 #pf-auto-btn.on{background:linear-gradient(135deg,#ff5a5a,#a00f1e);border-color:#ffd0d0;animation:pfAutoPulse 1.2s ease-in-out infinite}
 #pf-auto-btn.paused{background:linear-gradient(135deg,#d4a017,#5a3f08)}
 #pf-start ~ #pf-auto-btn,#pf-auto-btn.hide{display:none}
-.pfa-toggle{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 12px;font:700 14px/1 sans-serif}
-.pfa-toggle button{min-width:72px;padding:9px 14px;border-radius:999px;border:2px solid rgba(128,128,128,.5);
-  background:rgba(128,128,128,.12);color:inherit;font:700 14px/1 sans-serif;cursor:pointer}
+.pfa-toggle{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 auto 12px;width:max-content;
+  padding:6px 8px 6px 16px;border-radius:999px;background:rgba(14,14,18,.88);border:1px solid rgba(255,255,255,.18);
+  color:#fff;font:700 14px/1 sans-serif;box-shadow:0 4px 12px rgba(0,0,0,.4)}
+.pfa-toggle button{min-width:72px;padding:9px 14px;border-radius:999px;border:2px solid rgba(255,255,255,.35);
+  background:rgba(255,255,255,.08);color:#fff;font:700 14px/1 sans-serif;cursor:pointer}
 .pfa-toggle button.sel{background:linear-gradient(135deg,#ff5a5a,#a00f1e);border-color:#ffd0d0;color:#fff}
 .pfa-toggle button.sel.off{background:linear-gradient(135deg,#666,#333);border-color:#aaa}
 @keyframes pfAutoPulse{50%{box-shadow:0 0 18px rgba(255,80,80,.9)}}`;
@@ -68,6 +71,17 @@
     else if (typeof window[h] === 'function') window[h]();
   }
 
+  // 演出中でボタンが押せない（disabled）間は待つ。演出と置いていかれないように（最大8秒）
+  function press(h, s, n) {
+    if (!on || A.state() !== s) return;
+    if (typeof h === 'string' && n < 40) {
+      const b = [...document.querySelectorAll('#main-screen button[onclick]')]
+        .find((x) => (x.getAttribute('onclick') || '').startsWith(h + '('));
+      if (b && b.disabled) { later(200, () => press(h, s, n + 1)); return; }
+    }
+    call(h);
+  }
+
   function later(ms, fn) {
     clearTimeout(timer);
     timer = setTimeout(() => { if (on) fn(); }, ms);
@@ -86,7 +100,7 @@
       return;
     }
     const h = A.steps && A.steps[s];
-    if (h) later(RESULT_MS, () => call(h));
+    if (h) later(RESULT_MS, () => press(h, s, 0));
   }
 
   function start() { on = true; paused = false; held = false; paint(); step(A.state()); }
