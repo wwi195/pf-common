@@ -47,3 +47,6 @@ html, body, button, a, select, summary { touch-action: manipulation; }
    「ST残り ○ 回」の文字は16px、数字は32pxの太字。数字の色は各機種の色のまま */
 #main-screen p:has(> #st-remaining-num) { font-size: 16px; margin-top: 0; }
 #main-screen #st-remaining-num { font-size: 32px; font-weight: bold; font-variant-numeric: tabular-nums; }
+
+/* RUSH中のTOTAL（表示出玉・初当たり含む）：全機種共通。その下に獲得出玉（実質）を小さく */
+#main-screen .pf-total { font-size: 26px; font-weight: 900; color: #e0582b; margin: 2px 0; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
