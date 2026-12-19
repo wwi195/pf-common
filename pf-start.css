@@ -1,0 +1,10 @@
+/* 開いた瞬間の2択（通常時から打つ／RUSHから打つ） */
+#pf-start { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 28px 16px 32px; }
+#pf-start .pfs-catch { margin: 0 0 4px; font-size: 16px; font-weight: 900; letter-spacing: 2px; color: #ffe27a; text-shadow: 0 0 10px rgba(255,207,64,.6); }
+#pf-start .pfs-btn { width: 100%; max-width: 340px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 16px 14px; border-radius: 14px; cursor: pointer; font-family: inherit; }
+#pf-start .pfs-t { font-size: 21px; font-weight: 900; letter-spacing: 1px; }
+#pf-start .pfs-s { font-size: 11px; opacity: .85; }
+#pf-start .pfs-normal { border: 2px solid #ffcf40; color: #1a1100; background: linear-gradient(180deg, #fff1a8 0%, #ffcf40 55%, #d89b00 100%); box-shadow: 0 0 16px rgba(255,207,64,.5), inset 0 1px 0 rgba(255,255,255,.7); }
+#pf-start .pfs-rush { border: 2px solid #ff6a8a; color: #fff; background: linear-gradient(180deg, #ff5a7a 0%, #d41a48 60%, #8a0024 100%); box-shadow: 0 0 16px rgba(255,60,100,.5), inset 0 1px 0 rgba(255,255,255,.4); }
+#pf-start .pfs-btn:active { transform: scale(.98); }
+.pfs-end { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 14px; width: 100%; }
