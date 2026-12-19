@@ -159,6 +159,8 @@
     };
   });
 
-  window.PFAuto = { start, stop, hold, release, isOn: () => on };
+  // pf-day.js が営業終了を自動で進めた後に呼ぶ（止まっていたら再開）
+  function resume() { if (paused) start(); }
+  window.PFAuto = { start, stop, hold, release, resume, isOn: () => on };
   paint();
 })();
