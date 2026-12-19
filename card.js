@@ -7,6 +7,7 @@
 // opts: { kind: 'good'|'bad', big: '12連チャン', p: 発生率, unit: 'RUSH', sub: '獲得出玉 …', text: 投稿文 }
 
 const CARD_AUTO_LIMIT = 0.1;   // 好結果の自動表示。悪い結果は1%未満で手動作成
+const CARD_AUTO_LIMIT_ON_AUTO = 0.005; // オート中はこれ以下だけ自動表示（出たらオートを一旦止める）
 const CARD_RANK_LIMIT = 0.5;   // 上位50%より下は「上位◯%」を書かない
 
 // 上位◯% の数字部分（10%以上は整数、1%以上は小数1桁、それ未満は有効数字2桁）
@@ -256,12 +257,17 @@ const ShareCard = (() => {
   }
 
   // 上位10%以内なら、同じ出来事につき1回だけ、少し待ってから自動で出す
+  // オート中（pf-auto.js）は 0.5%以下の珍しい時だけ出し、出す時はオートを一旦止める（オーナー 2026-12-19）
   function auto(key, o) {
-    if (!(o.p > 0) || o.p > CARD_AUTO_LIMIT || shown.has(key)) return;
+    const pfAuto = typeof window !== 'undefined' && window.PFAuto && window.PFAuto.isOn();
+    const limit = pfAuto ? CARD_AUTO_LIMIT_ON_AUTO : CARD_AUTO_LIMIT;
+    if (!(o.p > 0) || o.p > limit || shown.has(key)) return;
     shown.add(key);
+    if (pfAuto) window.PFAuto.hold();
     clearTimeout(timer);
     timer = setTimeout(() => {
       if (!document.getElementById('share-modal')) open(o);
+      else if (pfAuto) window.PFAuto.release();
     }, 1200);
   }
 

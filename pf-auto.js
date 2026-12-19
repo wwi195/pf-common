@@ -2,6 +2,9 @@
    通常時：当たり（演出が出る）まで一気にスキップ。結果画面は少し見せてから自動で次へ。
    RUSH：ST残り10回より多ければ高速消化、残り10回からは1回転ずつ0.3秒。
    営業終了の画面で一時停止。「はい（居座る）」を押すと再開し、以降は停止を押すまで止まらない。退店で終了。
+   共有カードはオート中は0.5%以下の時だけ出る（card.js）。出たら一旦止まり、カードを閉じると再開。
+   最初の2択画面の上に「オート ON／OFF」の切り替え（初期値ON）。ONのまま選ぶとそのままオートで始まる。
+   「RUSHから打つ」ではRUSH終了画面で止まる（RUSH1回で完結）。
 
    各機種は script.js の後で window.PF_AUTO を定義してから、このファイルを読む：
    window.PF_AUTO = {
@@ -14,6 +17,7 @@
      fastBusy()       // 高速消化の途中なら true
      steps: { 状態名: 'ボタンの関数名' },   // 結果画面で押すボタン
      pauseStates: ['eigyo_alert'], resumeHandlers: ['handleEigyoHai'], stopStates: ['taiten_result'],
+     rushEndStates: ['rush_result'],   // RUSHから打つ時はここで止める
    };
    ここに無い状態（自動で次へ進む待ち画面など）では何もしない。 */
 (function () {
@@ -26,6 +30,8 @@
   let on = false;
   let paused = false;
   let timer = null;
+  let held = false;        // 共有カード表示中
+  let wantAuto = true;     // 2択画面の切り替え（初期値ON）
 
   const css = document.createElement('style');
   css.textContent = `
@@ -35,6 +41,12 @@
   letter-spacing:.06em;box-shadow:0 4px 14px rgba(0,0,0,.5);cursor:pointer}
 #pf-auto-btn.on{background:linear-gradient(135deg,#ff5a5a,#a00f1e);border-color:#ffd0d0;animation:pfAutoPulse 1.2s ease-in-out infinite}
 #pf-auto-btn.paused{background:linear-gradient(135deg,#d4a017,#5a3f08)}
+#pf-start ~ #pf-auto-btn,#pf-auto-btn.hide{display:none}
+.pfa-toggle{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 12px;font:700 14px/1 sans-serif}
+.pfa-toggle button{min-width:72px;padding:9px 14px;border-radius:999px;border:2px solid rgba(128,128,128,.5);
+  background:rgba(128,128,128,.12);color:inherit;font:700 14px/1 sans-serif;cursor:pointer}
+.pfa-toggle button.sel{background:linear-gradient(135deg,#ff5a5a,#a00f1e);border-color:#ffd0d0;color:#fff}
+.pfa-toggle button.sel.off{background:linear-gradient(135deg,#666,#333);border-color:#aaa}
 @keyframes pfAutoPulse{50%{box-shadow:0 0 18px rgba(255,80,80,.9)}}`;
   document.head.appendChild(css);
 
@@ -46,7 +58,9 @@
   function paint() {
     btn.classList.toggle('on', on);
     btn.classList.toggle('paused', paused && !on);
-    btn.textContent = on ? '■ オート停止' : paused ? '営業終了で一時停止' : '▶ オート';
+    btn.textContent = on ? '■ オート停止' : held ? 'カード表示中（閉じると再開）' : paused ? '営業終了で一時停止' : '▶ オート';
+    const box = document.getElementById('pf-start');
+    btn.classList.toggle('hide', !!box && box.style.display !== 'none');
   }
 
   function call(h) {
@@ -63,6 +77,7 @@
     if (!on) return;
     if ((A.stopStates || []).includes(s)) { stop(); return; }
     if ((A.pauseStates || []).includes(s)) { on = false; paused = true; clearTimeout(timer); paint(); return; }
+    if (window.PF_RUSH_ONLY && (A.rushEndStates || []).includes(s)) { stop(); return; }
     if (s === A.normalIdle) { later(150, () => A.normalSkip()); return; }
     if (s === A.rushIdle) {
       if (A.fastBusy && A.fastBusy()) return;              // 高速消化が終われば rushIdle に戻ってくる
@@ -74,8 +89,38 @@
     if (h) later(RESULT_MS, () => call(h));
   }
 
-  function start() { on = true; paused = false; paint(); step(A.state()); }
-  function stop() { on = false; paused = false; clearTimeout(timer); paint(); }
+  function start() { on = true; paused = false; held = false; paint(); step(A.state()); }
+  function stop() { on = false; paused = false; held = false; clearTimeout(timer); paint(); }
+  // 共有カード（card.js）：出す前に止め、閉じたら再開
+  function hold() { if (!on) return; on = false; held = true; clearTimeout(timer); paint(); }
+  function release() { if (held) start(); }
+  new MutationObserver(() => {
+    if (held && !document.getElementById('share-modal')) setTimeout(() => { if (held && !document.getElementById('share-modal')) release(); }, 300);
+  }).observe(document.body, { childList: true });
+
+  // 最初の2択画面（pf-start.js）に「オート ON／OFF」。選んだらONならそのまま開始。最初の画面に戻ったら止める
+  function mountToggle() {
+    const box = document.getElementById('pf-start');
+    if (!box || box.querySelector('.pfa-toggle')) return;
+    const t = document.createElement('div');
+    t.className = 'pfa-toggle';
+    t.innerHTML = '<span>オート</span><button type="button" data-v="1">ON</button><button type="button" data-v="0">OFF</button>';
+    const paintT = () => t.querySelectorAll('button').forEach((b) => {
+      const sel = (b.dataset.v === '1') === wantAuto;
+      b.classList.toggle('sel', sel);
+      b.classList.toggle('off', sel && !wantAuto);
+    });
+    t.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; wantAuto = b.dataset.v === '1'; paintT(); });
+    paintT();
+    box.insertBefore(t, box.firstChild);
+    box.querySelectorAll('.pfs-normal, .pfs-rush').forEach((b) => b.addEventListener('click', () => {
+      paint();
+      if (wantAuto) setTimeout(start, 300);
+    }));
+    new MutationObserver(() => { if (box.style.display !== 'none') stop(); paint(); }).observe(box, { attributes: true, attributeFilter: ['style'] });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { mountToggle(); paint(); });
+  else mountToggle();
 
   btn.addEventListener('click', () => { if (on) stop(); else start(); });
 
@@ -98,6 +143,6 @@
     };
   });
 
-  window.PFAuto = { start, stop, isOn: () => on };
+  window.PFAuto = { start, stop, hold, release, isOn: () => on };
   paint();
 })();
