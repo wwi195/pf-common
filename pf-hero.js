@@ -119,6 +119,7 @@
       const t = e.textContent.trim();
       if (!/^(TOTAL|累計|獲得出玉|確変中獲得出玉|RUSH中獲得出玉|総獲得)/.test(t) || t.length > 30) return;
       if (e.parentElement && e.parentElement.closest('.pf-lv2, .pf-lv3')) return;
+      if (e.closest('.pf-actual')) return; // 実際の獲得出玉（小さい表示）は強調しない
       const n = num(t.replace(/^[^\d]*/, ''));
       if (n > best) { best = n; window.__pfSync && window.__pfSync(); }
       e.classList.remove('pf-lv2', 'pf-lv3');

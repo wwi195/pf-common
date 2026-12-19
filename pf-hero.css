@@ -50,3 +50,6 @@ html, body, button, a, select, summary { touch-action: manipulation; }
 
 /* RUSH中のTOTAL（表示出玉・初当たり含む）：全機種共通。その下に獲得出玉（実質）を小さく */
 #main-screen .pf-total { font-size: 26px; font-weight: 900; color: #e0582b; margin: 2px 0; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+
+/* 連チャン中の「獲得出玉（実際）」は小さく。主役は TOTAL（表示出玉）（オーナー 12/19） */
+#main-screen .pf-actual, #main-screen .pf-actual span { font-size: 13px; font-weight: normal; color: #888; margin: 0 0 6px; text-shadow: none; }
