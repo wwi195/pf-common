@@ -405,3 +405,68 @@ const ResultCards = (() => {
   function mount(id) { anchor = id; }
   return { reset, chain, hit, drought, single, flash, history, streak, slot, mount, render };
 })();
+
+// ---- 大当たり履歴は直近50本まで（全機種・オーナー 2026-12-20） ----
+// ---- 回転数の記念カード：10万・100万・200万・300万…回転でオート中でも止めてカードを出す（オーナー 2026-12-20） ----
+// 各機種の game（script.js の const game）を画面が変わるたびに見る。何十万回転も回すと履歴の棒グラフが重くなるので、描く前に50本へ切る。
+const PF_HISTORY_MAX = 50;
+function pfMilestoneFor(spins) {
+  if (spins >= 1000000) return Math.floor(spins / 1000000) * 1000000;
+  if (spins >= 100000) return 100000;
+  return 0;
+}
+function pfMilestoneLabel(m) {
+  return m >= 1000000 ? `${m / 1000000 * 100}万回転達成！` : `${m / 10000}万回転達成！`;
+}
+(function () {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  let timer = null;
+  function showMilestone(m) {
+    const g = game;
+    const machine = typeof Share !== 'undefined' ? Share.config().machine : '';
+    const hits = g.normalHitCount || 0;
+    const spins = g.normalSpins || g.totalSpins;
+    const parts = [];
+    if (hits > 0) parts.push(`初当たり ${hits.toLocaleString()}回（1/${Math.round(spins / hits).toLocaleString()}）`);
+    if (typeof g.mochiDama === 'number' && typeof g.toushi === 'number' && typeof YEN_PER_BALL !== 'undefined') {
+      const yen = Math.round(g.mochiDama * YEN_PER_BALL - g.toushi);
+      parts.push(`収支 ${yen >= 0 ? '+' : ''}${yen.toLocaleString()}円`);
+    }
+    const big = pfMilestoneLabel(m);
+    const sub = parts.join('　');
+    const o = { kind: 'good', big, sub, p: null, unit: '', event: 'milestone', challenge: 'パチンコ深堀ちゃんねる',
+      text: [machine + ' シミュレーター', big, sub, '#パチンコシミュレーター'].filter(Boolean).join('\n') };
+    const pfAuto = window.PFAuto && window.PFAuto.isOn();
+    if (pfAuto) window.PFAuto.hold();
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (!document.getElementById('share-modal')) ShareCard.open(o);
+      else if (pfAuto) window.PFAuto.release();
+    }, 600);
+  }
+  function check() {
+    if (typeof game === 'undefined' || !game) return;
+    if (Array.isArray(game.hitHistory) && game.hitHistory.length > PF_HISTORY_MAX) game.hitHistory.length = PF_HISTORY_MAX;
+    const spins = game.totalSpins;
+    if (typeof spins !== 'number') return;
+    const m = pfMilestoneFor(spins);
+    // リセット等で回転数が戻ったら、記念カードも取り直し
+    if (!(game.pfMilestone <= spins)) game.pfMilestone = pfMilestoneFor(spins);
+    if (m > (game.pfMilestone || 0)) {
+      game.pfMilestone = m;
+      showMilestone(m);
+    }
+  }
+  function wrap() {
+    if (typeof window.setState !== 'function' || window.setState.pfMilestone) return;
+    const orig = window.setState;
+    const wrapped = function () {
+      try { check(); } catch (e) { /* 記念カードで本体を止めない */ }
+      return orig.apply(this, arguments);
+    };
+    wrapped.pfMilestone = true;
+    window.setState = wrapped;
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wrap);
+  else setTimeout(wrap, 0);
+})();
