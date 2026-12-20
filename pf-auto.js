@@ -166,7 +166,7 @@
   const origSetState = window.setState;
   window.setState = function () {
     const r = origSetState.apply(this, arguments);
-    if (!on) rushAutoCheck(arguments[0]);
+    // RUSH時の自動ONは廃止（オーナー 12/20：通常時もRUSH時もオートは自分で押すまでOFF）
     step(arguments[0]);
     return r;
   };
