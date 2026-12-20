@@ -1,6 +1,7 @@
 /* pf-auto.js — オート機能（オーナー 2026-12-19）
    通常時：当たり（演出が出る）まで一気にスキップ。結果画面は少し見せてから自動で次へ。
    RUSH：ST残り10回より多ければ高速消化、残り10回からは1回転ずつ0.3秒。
+   RUSHの時だけ自動でON（オーナー 12/20）：オートOFFでも、RUSHの回転画面に来たらONになり、通常時に戻るとOFF。RUSH中に停止を押したらそのRUSHはOFFのまま。
    営業終了の画面で一時停止。「はい（居座る）」を押すと再開し、以降は停止を押すまで止まらない。退店で終了。
    共有カードはオート中は0.5%以下の時だけ出る（card.js）。出たら一旦止まり、カードを閉じると再開。
    最初の2択画面の上に「オート ON／OFF」の切り替え（初期値OFF・オーナー 12/20）。ONのまま選ぶとそのままオートで始まる。
@@ -92,7 +93,10 @@
     if ((A.stopStates || []).includes(s)) { stop(); return; }
     if ((A.pauseStates || []).includes(s)) { on = false; paused = true; clearTimeout(timer); paint(); return; }
     if (window.PF_RUSH_ONLY && (A.rushEndStates || []).includes(s)) { stop(); return; }
-    if (s === A.normalIdle) { later(150, () => A.normalSkip()); return; }
+    if (s === A.normalIdle) {
+      if (rushAuto) { rushAuto = false; stop(); return; }   // RUSHで自動ONにした分は、通常時に戻ったら止める
+      later(150, () => A.normalSkip()); return;
+    }
     if ([].concat(A.rushIdle || []).includes(s)) {   // rushIdle は1つでも配列でも可（SAOは sr_idle／wou_idle）
       if (A.fastBusy && A.fastBusy()) return;              // 高速消化が終われば rushIdle に戻ってくる
       if (A.stRemaining() > SLOW_LEFT) later(400, () => A.rushFast());
@@ -106,7 +110,21 @@
   }
 
   function start() { on = true; paused = false; held = false; paint(); step(A.state()); }
-  function stop() { on = false; paused = false; held = false; clearTimeout(timer); paint(); }
+  function stop() { on = false; paused = false; held = false; rushAuto = false; clearTimeout(timer); paint(); }
+  // RUSHの時だけオートON（オーナー 12/20）：通常時はOFFのまま、RUSHの回転画面に来たら自動でON、通常時に戻ったらOFF。
+  // RUSH中に「停止」を押したら、そのRUSHの間は自動でONにしない
+  let rushAuto = false;
+  let rushOptOut = false;
+  function rushAutoCheck(s) {
+    if (s === A.normalIdle) { rushOptOut = false; return; }
+    if (on || held || paused || rushOptOut) return;
+    if (![].concat(A.rushIdle || []).includes(s)) return;
+    const box = document.getElementById('pf-start');
+    if (box && box.style.display !== 'none') return;
+    rushAuto = true;
+    start();
+    rushAuto = true;
+  }
   // 共有カード（card.js）：出す前に止め、閉じたら再開
   function hold() { if (!on) return; on = false; held = true; clearTimeout(timer); paint(); }
   function release() { if (held) start(); }
@@ -138,12 +156,17 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { mountToggle(); paint(); });
   else mountToggle();
 
-  btn.addEventListener('click', () => { if (on) stop(); else start(); });
+  btn.addEventListener('click', () => {
+    if (on) { if (rushAuto || isRushState()) rushOptOut = true; stop(); }
+    else { rushAuto = false; start(); }
+  });
+  function isRushState() { const s = A.state(); return s !== A.normalIdle && [].concat(A.rushIdle || []).includes(s); }
 
   // 画面が変わるたびに次の一手を決める
   const origSetState = window.setState;
   window.setState = function () {
     const r = origSetState.apply(this, arguments);
+    if (!on) rushAutoCheck(arguments[0]);
     step(arguments[0]);
     return r;
   };
