@@ -46,8 +46,10 @@
     paintMoney();
     window.scrollTo({ top: 0 });
   }
+  let quiet = false; // 「もう一回RUSHから」の時は選択画面を出さない
   function again() {
-    C().reset();
+    quiet = true;
+    try { C().reset(); } finally { quiet = false; }
     startRush();
   }
   function toTop() {
@@ -91,6 +93,17 @@
     const m = main();
     if (!m || !window.PF_START) return;
     new MutationObserver(() => { swapEndButtons(); hideZeroSpin(); paintMoney(); }).observe(m, { childList: true, subtree: true });
+    // 退店→「最初の画面に戻る」（resetGame）で、遊び方の選択画面（この2択）に戻す（オーナー 12/20）
+    if (typeof window.resetGame === 'function' && !window.resetGame.pfStart) {
+      const origReset = window.resetGame;
+      const wrapped = function () {
+        const r = origReset.apply(this, arguments);
+        if (!quiet) { window.PF_RUSH_ONLY = false; show(); }
+        return r;
+      };
+      wrapped.pfStart = true;
+      window.resetGame = wrapped;
+    }
     const sh = document.getElementById('shuushi-value');
     if (sh) new MutationObserver(paintMoney).observe(sh, { childList: true, characterData: true, subtree: true });
     show();
