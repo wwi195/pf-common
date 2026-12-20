@@ -3,7 +3,7 @@
    RUSH：ST残り10回より多ければ高速消化、残り10回からは1回転ずつ0.3秒。
    営業終了の画面で一時停止。「はい（居座る）」を押すと再開し、以降は停止を押すまで止まらない。退店で終了。
    共有カードはオート中は0.5%以下の時だけ出る（card.js）。出たら一旦止まり、カードを閉じると再開。
-   最初の2択画面の上に「オート ON／OFF」の切り替え（初期値ON）。ONのまま選ぶとそのままオートで始まる。
+   最初の2択画面の上に「オート ON／OFF」の切り替え（初期値OFF・オーナー 12/20）。ONのまま選ぶとそのままオートで始まる。
    「RUSHから打つ」ではRUSH終了画面で止まる（RUSH1回で完結）。
    演出中でボタンが押せない間は待つ。自分の速さで進む演出（鬼の歩きなど）は機種側でオート中だけ省く。
 
@@ -32,7 +32,7 @@
   let paused = false;
   let timer = null;
   let held = false;        // 共有カード表示中
-  let wantAuto = !A.defaultOff; // 2択画面の切り替え。演出がある台は PF_AUTO.defaultOff: true で初期OFF（オーナー 12/19）
+  let wantAuto = false; // 2択画面の切り替え。全機種で初期OFF（オーナー 12/20）。PF_AUTO.defaultOff は残っていても影響なし
 
   const css = document.createElement('style');
   css.textContent = `
