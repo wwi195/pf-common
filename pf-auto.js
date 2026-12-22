@@ -1,7 +1,7 @@
 /* pf-auto.js — オート機能（オーナー 2026-12-19）
    通常時：当たり（演出が出る）まで一気にスキップ。結果画面は少し見せてから自動で次へ。
    RUSH：ST残り10回より多ければ高速消化、残り10回からは1回転ずつ0.2秒。
-   RUSHの時だけ自動でON（オーナー 12/20）：オートOFFでも、RUSHの回転画面に来たらONになり、通常時に戻るとOFF。RUSH中に停止を押したらそのRUSHはOFFのまま。
+   オートは通常時もRUSH時も、自分で押すまでOFF（オーナー 12/20。前にあった「RUSHの時だけ自動でON」は廃止。rushAutoCheck は残っているが呼ばれていない）。
    営業終了の画面で一時停止。「はい（居座る）」を押すと再開し、以降は停止を押すまで止まらない。退店で終了。
    共有カードはオート中は0.5%以下の時だけ出る（card.js）。出たら一旦止まり、カードを閉じると再開。
    最初の2択画面の上に「オート ON／OFF」の切り替え（初期値OFF・オーナー 12/20）。ONのまま選ぶとそのままオートで始まる。
@@ -111,8 +111,7 @@
 
   function start() { on = true; paused = false; held = false; paint(); step(A.state()); }
   function stop() { on = false; paused = false; held = false; rushAuto = false; clearTimeout(timer); paint(); }
-  // RUSHの時だけオートON（オーナー 12/20）：通常時はOFFのまま、RUSHの回転画面に来たら自動でON、通常時に戻ったらOFF。
-  // RUSH中に「停止」を押したら、そのRUSHの間は自動でONにしない
+  // 以下の rushAuto／rushOptOut／rushAutoCheck は、廃止した「RUSHの時だけ自動でON」（12/20）の名残。rushAutoCheck はどこからも呼ばれていない
   let rushAuto = false;
   let rushOptOut = false;
   function rushAutoCheck(s) {
