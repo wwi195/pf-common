@@ -62,7 +62,7 @@
   function paint() {
     btn.classList.toggle('on', on);
     btn.classList.toggle('paused', paused && !on);
-    btn.textContent = on ? '■ オート停止' : held ? 'カード表示中（閉じると再開）' : paused ? '営業終了で一時停止' : '▶ オート';
+    btn.textContent = on ? '■ オート停止' : held ? (document.getElementById('complete-overlay') ? 'コンプリートで一時停止' : 'カード表示中（閉じると再開）') : paused ? '営業終了で一時停止' : '▶ オート';
     const box = document.getElementById('pf-start');
     btn.classList.toggle('hide', !!box && box.style.display !== 'none');
   }
@@ -127,9 +127,12 @@
   }
   // 共有カード（card.js）：出す前に止め、閉じたら再開
   function hold() { if (!on) return; on = false; held = true; clearTimeout(timer); paint(); }
-  function release() { if (held) start(); }
+  function release() { if (held && !document.getElementById('complete-overlay')) start(); }
+  // コンプリートの画面（complete.js の #complete-overlay）が出ている間も止める。閉じて「無視して続ける」なら再開、「結果を見る」なら退店で終わる
+  const covered = () => !!(document.getElementById('share-modal') || document.getElementById('complete-overlay'));
   new MutationObserver(() => {
-    if (held && !document.getElementById('share-modal')) setTimeout(() => { if (held && !document.getElementById('share-modal')) release(); }, 300);
+    if (on && document.getElementById('complete-overlay')) { hold(); return; }
+    if (held && !covered()) setTimeout(() => { if (held && !covered()) release(); }, 300);
   }).observe(document.body, { childList: true });
 
   // 最初の2択画面（pf-start.js）に「オート ON／OFF」。選んだらONならそのまま開始。最初の画面に戻ったら止める
