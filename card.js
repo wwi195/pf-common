@@ -455,7 +455,12 @@ function pfMilestoneLabel(m) {
   }
   function check() {
     if (typeof game === 'undefined' || !game) return;
-    if (Array.isArray(game.hitHistory) && game.hitHistory.length > PF_HISTORY_MAX) game.hitHistory.length = PF_HISTORY_MAX;
+    const hh = game.hitHistory;
+    if (Array.isArray(hh) && hh.length > PF_HISTORY_MAX) {
+      // 消す分の回数と最大の値は残す（pf-today.js の「○回目」「最大連チャン」「最大ハマり」で使う）。やり直すと配列ごと新しくなる
+      const old = hh.old || (hh.old = { n: 0, chain: 0, games: 0, balls: 0 });
+      hh.splice(PF_HISTORY_MAX).forEach((h) => { old.n++; old.chain = Math.max(old.chain, h.chain || 0); old.games = Math.max(old.games, h.games || 0); old.balls = Math.max(old.balls, h.balls || 0); });
+    }
     const spins = game.totalSpins;
     if (typeof spins !== 'number') return;
     const m = pfMilestoneFor(spins);
