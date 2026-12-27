@@ -138,4 +138,25 @@
     paintSnack();
     return r;
   };
+
+  // 「最初の画面に戻る」（resetGame）で、換金の記録と日数も0に戻す
+  // 機種の resetGame は setState を通らず描き直すだけのことが多く、上の「回転数0」の見張りに掛からないため。
+  // 元の resetGame が描き直す前に0にする（差玉グラフの最初の点を正しくするため）
+  const origReset = window.resetGame;
+  if (typeof origReset === 'function' && !origReset.pfdReset) {
+    const w = function () {
+      const s = g();
+      if (s) {
+        s.bankedYen = 0; s.snackYen = 0; s.bankedBalls = 0;
+        if ('dayNumber' in s) s.dayNumber = 1;
+        if ('dayStartSpins' in s) s.dayStartSpins = 0;
+      }
+      const r = origReset.apply(this, arguments);
+      paintSnack(); // 換金の記録の箱をすぐ消す
+      return r;
+    };
+    w.pfdReset = true;
+    Object.keys(origReset).forEach((k) => { w[k] = origReset[k]; });
+    window.resetGame = w;
+  }
 })();
