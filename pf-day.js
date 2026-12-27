@@ -46,6 +46,25 @@
   }
 
   window.PFDay = { cashOut, mode: () => 'stay' };
+
+  // 持ち玉が1玉・収支が4円少なく出るのを防ぐ（オーナー 2026-12-28）：
+  // 1回転の玉（250÷回り）が小数のため、引き算をくり返すと「ちょうど整数」の所がほんの少し下になり（124.99999999999996 など）、
+  // 切り捨てで持ち玉が1玉・収支が4円少なく出る。機種の consumeSpinCost（1回転の玉を引く関数）をくるみ、
+  // 引いた後に、整数との差が0.000001より小さければ整数にそろえる（本当の持ち玉の小数は一番細かくても約1/6402玉なので、まちがえない）
+  const origSpin = window.consumeSpinCost;
+  if (typeof origSpin === 'function' && !origSpin.pfdSnap) {
+    const ws = function () {
+      const r0 = origSpin.apply(this, arguments);
+      const s = g();
+      if (s && typeof s.mochiDama === 'number') {
+        const r = Math.round(s.mochiDama);
+        if (Math.abs(s.mochiDama - r) < 1e-6) s.mochiDama = Math.max(0, r);
+      }
+      return r0;
+    };
+    ws.pfdSnap = true;
+    window.consumeSpinCost = ws;
+  }
   if (!D || typeof window.setState !== 'function') return;
 
   const css = document.createElement('style');
