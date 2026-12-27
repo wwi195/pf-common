@@ -1,6 +1,6 @@
 /* pf-hero.js — 全機種共通：ヘッダーを「持ち玉・最高出玉・大当たり回数」の3つに絞り、
    細かい数字は「くわしいデータ」タブへ。通算RUSH成績・ほかのシミュレーターもタブに収納。
-   連チャン中のTOTALは5,000個・10,000個で段階的に強調。結果画面などから次へ進んだら一番上へ。
+   連チャン中のTOTALは5,000発・10,000発で段階的に強調。結果画面などから次へ進んだら一番上へ。
    既存の要素は消さずに移動するだけなので、各機種の script.js はそのまま動く。 */
 (function () {
   // <script src="pf-hero.js" data-header="off"> ならヘッダーは触らない（独自ヘッダーの機種・v2用）
@@ -67,7 +67,7 @@
     // ② 大きく見せる3つの数字
     const hero = el(`<div class="pf-hero">
       <div class="pf-hs pf-mochi"><div class="pf-hs-label">持ち玉</div><div class="pf-hs-val"><span id="pf-mochi">0</span><small>玉</small></div></div>
-      <div class="pf-hs pf-best"><div class="pf-hs-label">最高出玉</div><div class="pf-hs-val"><span id="pf-best">―</span><small>個</small></div></div>
+      <div class="pf-hs pf-best"><div class="pf-hs-label">最高出玉</div><div class="pf-hs-val"><span id="pf-best">―</span><small>発</small></div></div>
       <div class="pf-hs pf-hits"><div class="pf-hs-label">大当たり</div><div class="pf-hs-val"><span id="pf-hits">0</span><small>回</small></div></div>
     </div>`);
     header.appendChild(hero);

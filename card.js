@@ -392,7 +392,7 @@ const ResultCards = (() => {
   }
   function chain(n, balls, p, source, sub = '') {
     if (!Number.isFinite(n) || n < 2) return '';
-    const o = details('good', fmt(n) + '連チャン', p, '', '獲得出玉 ' + fmt(balls) + '球' + sub, 'chain');
+    const o = details('good', fmt(n) + '連チャン', p, '', '獲得出玉 ' + fmt(balls) + '発' + sub, 'chain');
     if (source && !seen.has(source)) {
       seen.add(source);
       ShareCard.auto('chain-' + (++epoch), o);

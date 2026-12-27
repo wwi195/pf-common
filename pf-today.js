@@ -30,6 +30,7 @@
 .pft td{padding:7px 4px;text-align:left;background:none;color:inherit;border:0;border-bottom:1px solid rgba(128,128,128,.25)}
 .pft td:last-child{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
 .pft td small{display:inline-block;white-space:nowrap;margin-left:6px;font-size:12px;font-weight:400;opacity:.8}
+.pft .has-sub td{border-bottom:0;padding-bottom:0}.pft tr.sub td{padding-top:0;text-align:right;font-size:12px;font-weight:400;opacity:.8}
 .pft .plus{color:#2e9e5b}.pft .minus{color:#d24141}
 .pft-note{font-size:12px;opacity:.8;margin:12px 0 0!important}
 .pft-hits{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px!important}
@@ -51,7 +52,10 @@
     // 当たった直後で、突入か単発かがまだ決まっていない1回も初当たりに数える（突入率は決まった分だけで出す）
     const first = k.first + (k.waiting ? 1 : 0);
     const spins = k.spins == null ? g.totalSpins : k.spins, prob = typeof c.prob === 'function' ? c.prob() : c.prob;
-    const base = k.rushBase == null ? k.first : k.rushBase;   // 突入率の分母
+    // 突入率は「図柄揃いから」（公表と同じ数え方）。チャージのある機種は、下に小さくチャージ込みの割合も出す（オーナー 2026-12-28）
+    const base = k.zugar != null ? k.zugar : k.rushBase == null ? k.first : k.rushBase;   // 分母
+    const zIn = k.zugar != null ? k.zRush : k.rushIn;
+    const theory = typeof c.theory === 'function' ? c.theory() : c.theory;
     const r = [];
     if ((g.dayNumber || 1) > 1) r.push(['打った日数', `${g.dayNumber}日目<small>下は合計</small>`]);
     r.push(['総回転', `${n(g.totalSpins)}回`]);
@@ -60,25 +64,26 @@
     r.push(['持ち玉', `${n(mochi)}玉`]);
     r.push(['収支', only ? '―' : `<span class="${yen >= 0 ? 'plus' : 'minus'}">${yen >= 0 ? '+' : ''}${n(yen)}円</span>`]);
     r.push(['初当たり', `${first}回${first && spins ? `（1/${n(spins / first)}）` : ''}${prob ? `<small>公表 ${esc(prob)}</small>` : ''}`]);
-    r.push([esc(c.entry || c.rush + '突入'), `${k.rushIn}回${base ? `（${Math.round(k.rushIn / base * 100)}%）` : ''}${c.theory ? `<small>理論 ${esc(c.theory)}</small>` : ''}`]);
+    r.push([esc(c.entry || c.rush + '突入'), `${k.rushIn}回${base ? `（図柄揃いから ${Math.round(zIn / base * 100)}%）` : ''}${theory ? `<small>理論 ${esc(theory)}</small>` : ''}`,
+      k.zugar == null ? '' : `チャージ込みの初当たりから ${k.first ? Math.round(k.rushIn / k.first * 100) : '―'}%${c.theoryAll ? `（理論 ${esc(c.theoryAll)}）` : ''}`]);
     r.push([`${esc(c.rush)}中の大当たり`, `${k.rushHits}回`]);
     ((c.extra && c.extra()) || []).forEach((x) => r.push(x.map(esc)));
     r.push(['最大連チャン', chain ? `${chain}連` : '―']);
-    r.push(['最高出玉', best ? `${n(best)}個` : '―']);
+    r.push(['最高出玉', best ? `${n(best)}発` : '―']);
     r.push(['最大ハマり', `${n(hamari)}回転`]);
     return r;
   }
   function html() {
     const hh = C().game().hitHistory || [];
     const total = hh.length + (hh.old ? hh.old.n : 0);
-    let h = `<div class="pft"><table>${rows().map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</table>`;
+    let h = `<div class="pft"><table>${rows().map(([a, b, s]) => `<tr${s ? ' class="has-sub"' : ''}><td>${a}</td><td>${b}</td></tr>${s ? `<tr class="sub"><td colspan="2">${s}</td></tr>` : ''}`).join('')}</table>`;
     if (!hh.length) return h + '<p class="pft-note">まだ大当たりがありません。</p></div>';
     h += '<p class="pft-note">当たり履歴（左が新しい。回転数＝その当たりまで）</p><div class="pft-hits">';
     h += hh.slice(0, 30).map((x, i) => {
       const balls = (i === 0 && x.chain == null && C().live && C().live()) || x.balls;
       const cls = x.chain >= 10 ? ' c10' : x.chain >= 2 ? ' c2' : '';
       const ch = x.chain == null ? '途中' : x.chain >= 2 ? `${x.chain}連` : '単発';
-      return `<div class="pft-hit${cls}">${total - i}回目<b>${n(x.games)}</b>回転 ${ch}${balls ? `<br>${n(balls)}個` : ''}</div>`;
+      return `<div class="pft-hit${cls}">${total - i}回目<b>${n(x.games)}</b>回転 ${ch}${balls ? `<br>${n(balls)}発` : ''}</div>`;
     }).join('');
     return h + '</div></div>';
   }

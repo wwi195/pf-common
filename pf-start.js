@@ -68,7 +68,7 @@
       const wrap = document.createElement('div');
       wrap.className = 'pfs-end';
       wrap.innerHTML = `<button type="button" class="btn-action pfs-again">▶ もう一回RUSHから</button>
-        <button type="button" class="btn-sub pfs-top">最初の画面へ</button>`;
+        <button type="button" class="btn-sub pfs-top">▶ 最初の画面に戻る</button>`;
       wrap.querySelector('.pfs-again').addEventListener('click', again);
       wrap.querySelector('.pfs-top').addEventListener('click', toTop);
       b.replaceWith(wrap);
