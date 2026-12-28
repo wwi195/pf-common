@@ -1,5 +1,6 @@
 /* pf-auto.js — オート機能（オーナー 2026-12-19）
-   通常時：当たり（演出が出る）まで一気にスキップ。結果画面は少し見せてから自動で次へ。
+   通常時：1秒に50回転で数えながら回し、当たり（演出が出る）で止まる（オーナー 2026-12-28。前は当たりまで一瞬でスキップ）。
+     回転数・投資・持ち玉が増減するのを、4つの四角の場所に出す。結果画面は少し見せてから自動で次へ。
    RUSH：ST残り10回より多ければ高速消化、残り10回からは1回転ずつ0.2秒。
    オートは通常時もRUSH時も、自分で押すまでOFF（オーナー 12/20。前にあった「RUSHの時だけ自動でON」は廃止。rushAutoCheck は残っているが呼ばれていない）。
    営業終了の画面で一時停止。「はい（居座る）」を押すと再開し、以降は停止を押すまで止まらない。退店で終了。
@@ -12,7 +13,8 @@
    window.PF_AUTO = {
      state: () => game.state,
      normalIdle: 'normal_idle', rushIdle: 'rush_idle',   // RUSHが1回ずつ進む型（ST消化なし）なら rushIdle は書かず steps に入れる
-     normalSkip()     // 画面が変わる（当たり・営業終了など）まで通常回転を回す
+     normalSkip()     // 使っていない（数えながら回す countUp が runNormalSpin()・checkEigyoAlert()・renderHeader() を直接呼ぶ。無い機種だけ予備で使う）
+     onNormalHit()    // runNormalSpin() が当たりの画面へ進めない機種だけ書く（SAOファントム）
      stRemaining()    // ST残り回数
      rushFast()       // 高速消化（残り10回で止まって rushIdle に戻る）
      rushSpin()       // RUSH 1回転
@@ -29,9 +31,11 @@
   const RESULT_MS = 900;   // 結果画面を見せる時間
   const SLOW_LEFT = 10;    // ST残りこの回数から1回転ずつ
   const SLOW_MS = 200;     // 1回転ずつの間隔（0.3→0.2秒 オーナー 2026-12-22 休み明け反映）
+  const COUNT_MS = 20;     // 通常時の1回転（1秒に50回転）
   let on = false;
   let paused = false;
   let timer = null;
+  let counting = null;     // 数えながら回している間のタイマー
   let held = false;        // 共有カード表示中
   let wantAuto = false; // 2択画面の切り替え。全機種で初期OFF（オーナー 12/20）。PF_AUTO.defaultOff は残っていても影響なし
 
@@ -51,6 +55,12 @@
   background:rgba(255,255,255,.08);color:#fff;font:700 14px/1 sans-serif;cursor:pointer}
 .pfa-toggle button.sel{background:linear-gradient(135deg,#ff5a5a,#a00f1e);border-color:#ffd0d0;color:#fff}
 .pfa-toggle button.sel.off{background:linear-gradient(135deg,#666,#333);border-color:#aaa}
+.pfa-count{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;box-sizing:border-box;
+  border-radius:12px;border:3px solid var(--pf-lt,#ffe58a);background:#121018;color:#fff;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pfa-count p{margin:0;font-size:14px;color:#fff}
+.pfa-count .n{font-size:16px}
+.pfa-count .n b{font-size:42px;margin-right:4px;color:var(--pf-lt,#ffe58a)}
+.pfa-count .y{font-size:17px}
 @keyframes pfAutoPulse{50%{box-shadow:0 0 18px rgba(255,80,80,.9)}}`;
   document.head.appendChild(css);
 
@@ -88,6 +98,49 @@
     timer = setTimeout(() => { if (on) fn(); }, ms);
   }
 
+  // 通常時：数えながら回す。1秒に50回転。見た目は上の数字と、4つの四角の場所の大きな数字だけを書きかえる（全部描き直すと重い）
+  function showCount() {
+    const pad = document.querySelector('#main-screen .pf-pad');
+    if (!pad) return;
+    let c = pad.querySelector('.pfa-count');
+    if (!c) {
+      pad.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+      c = document.createElement('div');
+      c.className = 'pfa-count';
+      c.innerHTML = '<p class="n"><b></b>回転</p><p class="y"></p><p class="m"></p>';
+      pad.appendChild(c);
+    }
+    c.querySelector('b').textContent = game.currentSpins.toLocaleString();
+    c.querySelector('.y').textContent = `投資 ${Math.round(game.toushi).toLocaleString()}円`;
+    c.querySelector('.m').textContent = `持ち玉 ${Math.floor(game.mochiDama).toLocaleString()}玉`;
+  }
+  function endCount() { clearInterval(counting); counting = null; }
+  function countUp() {
+    if (typeof runNormalSpin !== 'function' || typeof checkEigyoAlert !== 'function' || typeof renderHeader !== 'function') { A.normalSkip(); return; }
+    endCount();
+    let last = performance.now();
+    showCount();
+    counting = setInterval(() => {
+      if (!on || A.state() !== A.normalIdle) { endCount(); return; }
+      const now = performance.now();
+      if (document.getElementById('taiten-confirm')) { last = now; return; }   // 「退店しますか？」の間は回さない
+      const n = Math.min(50, Math.floor((now - last) / COUNT_MS));   // 画面が裏にある間は1秒に1回しか呼ばれないので、まとめて追いつく
+      if (n < 1) return;
+      last = n === 50 ? now : last + n * COUNT_MS;
+      for (let i = 0; i < n; i++) {
+        if (checkEigyoAlert()) { endCount(); return; }
+        if (runNormalSpin()) {
+          endCount();
+          if (A.onNormalHit) A.onNormalHit();
+          else if (A.state() === A.normalIdle && typeof hitStateFor === 'function') window.setState(hitStateFor(game.pending));   // 前の版のSAOファントム用
+          return;
+        }
+      }
+      renderHeader();
+      showCount();
+    }, COUNT_MS);
+  }
+
   function step(s) {
     if (!on) return;
     if ((A.stopStates || []).includes(s)) { stop(); return; }
@@ -95,7 +148,7 @@
     if (window.PF_RUSH_ONLY && (A.rushEndStates || []).includes(s)) { stop(); return; }
     if (s === A.normalIdle) {
       if (rushAuto) { rushAuto = false; stop(); return; }   // RUSHで自動ONにした分は、通常時に戻ったら止める
-      later(150, () => A.normalSkip()); return;
+      later(150, countUp); return;
     }
     if ([].concat(A.rushIdle || []).includes(s)) {   // rushIdle は1つでも配列でも可（SAOは sr_idle／wou_idle）
       if (A.fastBusy && A.fastBusy()) return;              // 高速消化が終われば rushIdle に戻ってくる
@@ -110,7 +163,11 @@
   }
 
   function start() { on = true; paused = false; held = false; paint(); step(A.state()); }
-  function stop() { on = false; paused = false; held = false; rushAuto = false; clearTimeout(timer); paint(); }
+  function stop() {
+    on = false; paused = false; held = false; rushAuto = false; clearTimeout(timer); paint();
+    // 数えている途中で止めたら、画面を描き直して4つの四角を戻す
+    if (document.querySelector('.pfa-count')) { endCount(); if (A.state() === A.normalIdle) window.setState(A.normalIdle); }
+  }
   // 以下の rushAuto／rushOptOut／rushAutoCheck は、廃止した「RUSHの時だけ自動でON」（12/20）の名残。rushAutoCheck はどこからも呼ばれていない
   let rushAuto = false;
   let rushOptOut = false;
