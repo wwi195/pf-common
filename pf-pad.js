@@ -11,6 +11,14 @@
     return `<div class="pf-pad${on ? '' : ' off'}" role="group" aria-label="回す数">${cells.map(([n, big, small]) =>
       `<button type="button" class="pf-pad-b${typeof n === 'string' ? ' word' : ''}"${on ? ` onclick="${typeof n === 'string' ? n : n === 1 ? 'handleStart()' : `autoSpin(${n})`}"` : ''} aria-label="${typeof n === 'string' ? big + small : big === '1万円' ? `1万円分（約${n}回転）` : `${n}回転`}"><b>${big}</b><span>${small}</span></button>`).join('')}</div>`;
   };
+  // リーチ・先バレなどが外れた時の「はずれ」の文字（オーナー 2026-12-29「はずれと文字で表さないとあかん」）。画面は増やさず、4つの四角の下に出し、次に回したら消す。
+  // 外れた時に game.missNote = pfMissHtml(連続中などの知らせ, 言葉) を入れて通常の画面へ。言葉を '' にすると知らせだけ（エヴァ15は絵で分かるので）
+  window.pfMissHtml = (note, word = 'はずれ') => (word || note ? `<div class="pf-miss" role="status">${word ? `<p class="pf-miss-w">${word}</p>` : ''}${note || ''}</div>` : '');
+  window.pfMissClear = () => {   // 1回転ごとに呼ぶ。オートは画面を描き直さずに回すので、出ている文字も消す
+    if (!game.missNote) return;
+    game.missNote = '';
+    document.querySelectorAll('.pf-miss').forEach((e) => e.remove());
+  };
   const st = document.createElement('style');
   st.textContent = `.pf-pad{position:relative;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:10px;width:196px;max-width:100%;height:148px;margin:0 auto;box-sizing:border-box}
 .pf-pad-b{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;min-height:44px;margin:0;padding:0 2px;border-radius:12px;border:3px solid var(--pf-lt,#ffe58a);box-sizing:border-box;cursor:pointer;color:#fff;font-family:inherit;font-weight:bold;line-height:1;background:radial-gradient(circle at 35% 30%,var(--pf-lt,#ffe58a),var(--pf-main,#d4a017) 48%,var(--pf-dk,#5a3f08));box-shadow:0 0 14px rgba(var(--pf-main-rgb,212,160,23),.45),0 3px 8px rgba(0,0,0,.18);transition:transform .1s,box-shadow .1s;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
@@ -19,6 +27,8 @@
 .pf-pad-b.word{gap:6px}.pf-pad-b.word b,.pf-pad-b.word span{font-size:15px;letter-spacing:0;white-space:nowrap;text-shadow:0 1px 3px rgba(0,0,0,.6)}
 .pf-pad-b:active{transform:scale(.94)}
 .pf-pad-b:focus-visible{outline:3px solid #fff;outline-offset:2px}
-.pf-pad.off .pf-pad-b{cursor:default}`;
+.pf-pad.off .pf-pad-b{cursor:default}
+.pf-miss{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%}
+.pf-miss-w{margin:0;padding:5px 22px;border-radius:999px;background:#2b2d38;border:1px solid rgba(255,255,255,.35);color:#fff;font-size:20px;font-weight:700;line-height:1.3;letter-spacing:.08em}`;
   document.head.appendChild(st);
 })();

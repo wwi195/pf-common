@@ -7,6 +7,8 @@
 | pf-hero.js / pf-hero.css | 上の収支ヘッダー・くわしいデータ／通算RUSH成績タブ |
 | pf-start.js / pf-start.css | 開いた瞬間の「通常時から打つ／RUSHから打つ」2択（抽選の中身は各機種の window.PF_START） |
 | share.js | 共有ボタン・画像化・「Xに投稿」 |
+| pf-key.js | PCだけのキー操作（スペース＝進む、1〜4＝回すボタン、A＝オート）。画面のボタンを代わりに押すだけ |
+| pf-pad.js | 4つの四角と、外れた時の「はずれ」の文字（pfMissHtml・pfMissClear） |
 | card.js | 結果カード（ハッシュタグ #パチンコシミュレーター） |
 | vendor/html2canvas.min.js | 画面の撮影（MIT） |
 

@@ -148,7 +148,7 @@
     if (window.PF_RUSH_ONLY && (A.rushEndStates || []).includes(s)) { stop(); return; }
     if (s === A.normalIdle) {
       if (rushAuto) { rushAuto = false; stop(); return; }   // RUSHで自動ONにした分は、通常時に戻ったら止める
-      later(150, countUp); return;
+      later(typeof game !== 'undefined' && game.missNote ? RESULT_MS : 150, countUp); return;   // 「はずれ」の文字は、結果画面と同じ長さだけ見せる
     }
     if ([].concat(A.rushIdle || []).includes(s)) {   // rushIdle は1つでも配列でも可（SAOは sr_idle／wou_idle）
       if (A.fastBusy && A.fastBusy()) return;              // 高速消化が終われば rushIdle に戻ってくる
