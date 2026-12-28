@@ -25,6 +25,10 @@ test('rankLine hides common results', () => {
   assert.equal(card.rankLine(0.76, 'good'), null);
 });
 
+test('自動で出すのは出現率5%以下だけ', () => {
+  assert.equal(card.CARD_AUTO_LIMIT, 0.05);
+});
+
 test('onceInText', () => {
   assert.equal(card.onceInText(1 / 1100, 'RUSH'), 'RUSH約1,100回に1回');
 });

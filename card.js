@@ -6,7 +6,7 @@
 // 各画面では ShareCard.button({...}) でボタンHTMLを作り、ShareCard.auto(key, {...}) で1回だけ自動表示する。
 // opts: { kind: 'good'|'bad', big: '12連チャン', p: 発生率, unit: 'RUSH', sub: '獲得出玉 …', text: 投稿文 }
 
-const CARD_AUTO_LIMIT = 0.1;   // 好結果の自動表示。悪い結果は1%未満で手動作成
+const CARD_AUTO_LIMIT = 0.05;  // 好結果は出現率5%以下の時だけ自動表示。それ以外はボタンで手動（オーナー 2026-12-28。前は10%）。悪い結果は1%未満で手動作成
 const CARD_AUTO_LIMIT_ON_AUTO = 0.005; // オート中はこれ以下だけ自動表示（出たらオートを一旦止める）
 const CARD_RANK_LIMIT = 0.5;   // 上位50%より下は「上位◯%」を書かない
 
@@ -256,7 +256,7 @@ const ShareCard = (() => {
     if (o) open(o);
   }
 
-  // 上位10%以内なら、同じ出来事につき1回だけ、少し待ってから自動で出す
+  // 上位5%以内なら、同じ出来事につき1回だけ、少し待ってから自動で出す
   // オート中（pf-auto.js）は 0.5%以下の珍しい時だけ出し、出す時はオートを一旦止める（オーナー 2026-12-19）
   function auto(key, o) {
     const pfAuto = typeof window !== 'undefined' && window.PFAuto && window.PFAuto.isOn();
