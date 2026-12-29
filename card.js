@@ -8,6 +8,7 @@
 
 const CARD_AUTO_LIMIT = 0.05;  // 好結果は出現率5%以下の時だけ自動表示。それ以外はボタンで手動（オーナー 2026-12-28。前は10%）。悪い結果は1%未満で手動作成
 const CARD_AUTO_LIMIT_ON_AUTO = 0.005; // オート中はこれ以下だけ自動表示（出たらオートを一旦止める）
+const CARD_BIG_BALLS = 50000;  // 一撃の獲得出玉がこれ以上なら、確率に関係なくカードを出す（オート中も止める。オーナー 2026-12-30）
 const CARD_RANK_LIMIT = 0.5;   // 上位50%より下は「上位◯%」を書かない
 
 // 上位◯% の数字部分（10%以上は整数、1%以上は小数1桁、それ未満は有効数字2桁）
@@ -261,7 +262,7 @@ const ShareCard = (() => {
   function auto(key, o) {
     const pfAuto = typeof window !== 'undefined' && window.PFAuto && window.PFAuto.isOn();
     const limit = pfAuto ? CARD_AUTO_LIMIT_ON_AUTO : CARD_AUTO_LIMIT;
-    if (!(o.p > 0) || o.p > limit || shown.has(key)) return;
+    if ((!o.force && (!(o.p > 0) || o.p > limit)) || shown.has(key)) return;
     shown.add(key);
     if (pfAuto) window.PFAuto.hold();
     clearTimeout(timer);
@@ -395,7 +396,7 @@ const ResultCards = (() => {
     const o = details('good', fmt(n) + '連チャン', p, '', '獲得出玉 ' + fmt(balls) + '発' + sub, 'chain');
     if (source && !seen.has(source)) {
       seen.add(source);
-      ShareCard.auto('chain-' + (++epoch), o);
+      ShareCard.auto('chain-' + (++epoch), balls >= CARD_BIG_BALLS ? { ...o, force: true } : o);
     }
     return ShareCard.button(o);
   }
