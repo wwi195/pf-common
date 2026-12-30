@@ -7,10 +7,10 @@
    ・押しっぱなしでは進まない。共有カードなどの窓が開いている間、文字を入れている間は効かない
    各機種の script.js・pf-auto.js より後で読む */
 /* 回転数の数字をデータカウンター風にする部品（pf-kaiten.js）を読む。スマホでも要るので、PCだけの決まりより前に置く。
-   トナラーと試作置き場（lab）では読まない */
+   試作置き場（lab）では読まない。トナラーは 2026-12-30 オーナー「公開して」で読むようにした */
 (function () {
   const me = document.currentScript;
-  if (!me || location.hostname.startsWith('lab.') || /\/tonara\//.test(location.pathname)) return;
+  if (!me || location.hostname.startsWith('lab.')) return;
   const s = document.createElement('script'); s.src = me.src.replace(/pf-key\.js.*$/, 'pf-kaiten.js?v=1'); document.head.appendChild(s);
 })();
 (function () {
