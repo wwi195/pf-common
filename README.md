@@ -9,6 +9,7 @@
 | share.js | 共有ボタン・画像化・「Xに投稿」 |
 | pf-key.js | PCだけのキー操作（スペース＝進む、1〜4＝回すボタン、A＝オート）。画面のボタンを代わりに押すだけ |
 | pf-kaiten.js | 「何回転で起きたか」の数字をデータカウンター風にする。pf-key.js が読みこむ（lab では読まない） |
+| pf-ooatari.js | 大当たり回数（大当・最高）とRUSH中の連チャン数（継続）をデータカウンター風にする。今はグールだけ |
 | pf-pad.js | 4つの四角と、外れた時の「はずれ」の文字（pfMissHtml・pfMissClear） |
 | card.js | 結果カード（ハッシュタグ #パチンコシミュレーター） |
 | vendor/html2canvas.min.js | 画面の撮影（MIT） |
