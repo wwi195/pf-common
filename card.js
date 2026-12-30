@@ -163,14 +163,14 @@ const ShareCard = (() => {
   }
 
   // ハマりの回転数の板：データカウンターの「スタート」（オーナー 2026-12-30）。画面の「○回転で当選」（pf-kaiten.js）と同じ形。右に「回転ハマり」を、数字の下にそろえて書く。cx＝全体の真ん中、mw＝使える幅
-  function hamariIta(ctx, cx, cy, mw, n, FONT) {
-    const d = [...String(n).padStart(4, ' ')], W = 250 + d.length * 134, bh = 200, bw = W * bh / 248, t = '回転ハマり', GAP = 22;
+  function hamariIta(ctx, cx, cy, mw, n, FONT, good) {   // good＝「○回転で当たり」（金色の文字。オーナー 2026-12-30「セグなしバージョンでてきた」）
+    const d = [...String(n).padStart(4, ' ')], W = 250 + d.length * 134, bh = 200, bw = W * bh / 248, t = good ? '回転で当たり' : '回転ハマり', GAP = 22, hikari = good ? 'rgba(255,170,0,' : 'rgba(90,150,255,';
     ctx.save();
     ctx.font = `900 84px ${FONT}`; ctx.textBaseline = 'middle';
     const tw = ctx.measureText(t).width, k = Math.min(1, mw / (bw + GAP + tw));
     ctx.translate(cx - (bw + GAP + tw) * k / 2, cy - bh * k / 2); ctx.scale(k, k);
     ctx.save(); ctx.scale(bh / 248, bh / 248);
-    ctx.shadowColor = 'rgba(90,150,255,.6)'; ctx.shadowBlur = 26; ctx.fillStyle = '#050608'; roundRect(ctx, 2, 2, W - 4, 244, 16); ctx.fill(); ctx.shadowBlur = 0;
+    ctx.shadowColor = hikari + '.6)'; ctx.shadowBlur = 26; ctx.fillStyle = '#050608'; roundRect(ctx, 2, 2, W - 4, 244, 16); ctx.fill(); ctx.shadowBlur = 0;
     ctx.strokeStyle = '#3a4148'; ctx.lineWidth = 4; ctx.stroke();
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.font = '700 46px sans-serif';
     [['スタート', 80, '#7ddc83'], ['前日', 156, '#4c5861'], ['スタート', 212, '#4c5861']].forEach(([s, y, f]) => { ctx.save(); ctx.translate(28, y); if (s === 'スタート') ctx.scale(168 / ctx.measureText(s).width, 1); ctx.fillStyle = f; ctx.fillText(s, 0, 0); ctx.restore(); });
@@ -178,9 +178,9 @@ const ShareCard = (() => {
     ctx.restore();
     ctx.textAlign = 'left'; ctx.lineJoin = 'round';
     const x = bw + GAP, y = 214 * bh / 248 - ctx.measureText(t).actualBoundingBoxDescent, g = ctx.createLinearGradient(0, y - 42, 0, y + 42);
-    g.addColorStop(0, '#ffffff'); g.addColorStop(0.5, '#bcd4ff'); g.addColorStop(1, '#6f8fd8');
-    ctx.lineWidth = 14; ctx.strokeStyle = '#020614'; ctx.strokeText(t, x, y);
-    ctx.shadowColor = 'rgba(90,150,255,.8)'; ctx.shadowBlur = 24; ctx.fillStyle = g; ctx.fillText(t, x, y);
+    (good ? ['#fff8d6', '#ffd23a', '#e08a00'] : ['#ffffff', '#bcd4ff', '#6f8fd8']).forEach((h, i) => g.addColorStop(i / 2, h));
+    ctx.lineWidth = 14; ctx.strokeStyle = good ? '#3a0008' : '#020614'; ctx.strokeText(t, x, y);
+    ctx.shadowColor = hikari + '.8)'; ctx.shadowBlur = 24; ctx.fillStyle = g; ctx.fillText(t, x, y);
     ctx.restore();
   }
 
@@ -296,7 +296,7 @@ const ShareCard = (() => {
     ctx.strokeStyle = good ? '#3a0008' : '#020614';
     if (ita) segIta(ctx, cx - 285, 153, 327, 204, o.renchan);
     const m0 = ctx.measureText(big), oy = ita ? 348 - m0.actualBoundingBoxDescent : 255;   // 連チャンの文字は、セグの数字の下にそろえる（オーナー 2026-12-30）
-    if (o.hamari) hamariIta(ctx, cx, 255, mw, o.hamari, NUM); else ctx.strokeText(big, ox, oy);
+    if (o.hamari) hamariIta(ctx, cx, 255, mw, o.hamari, NUM, good); else ctx.strokeText(big, ox, oy);
     const gold = ctx.createLinearGradient(0, oy - bs / 2, 0, oy + bs / 2);
     if (good) { gold.addColorStop(0, '#fff8d6'); gold.addColorStop(0.45, '#ffd23a'); gold.addColorStop(1, '#e08a00'); }
     else { gold.addColorStop(0, '#ffffff'); gold.addColorStop(0.5, '#bcd4ff'); gold.addColorStop(1, '#6f8fd8'); }
@@ -516,6 +516,7 @@ const ResultCards = (() => {
     const p = -Math.expm1(n * Math.log1p(-rate));
     if (quick && n <= QUICK_MAX_SPINS && p <= .10) {
       const o = details('good', fmt(n) + unit + 'で当たり', p, '', label + '・' + fmt(n) + unit + '以内', 'quick');
+      if (unit === '回転') o.hamari = n;   // 数字は「スタート」のセグ
       save('quick', o);
       if (unit === '回転' && anchor !== 'overlay-box') ShareCard.auto('quick-' + (++epoch), o);
     }
