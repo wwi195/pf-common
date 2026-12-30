@@ -1,4 +1,4 @@
-/* pf-ooatari.js — 大当たり回数・連チャン数を、データカウンター風の数字にする（オーナー 2026-12-30）。まずグール（ghoul）だけ。pf-key.js が読みこむ
+/* pf-ooatari.js — 大当たり回数・連チャン数を、データカウンター風の数字にする（オーナー 2026-12-30）。グールで試し、同じ日に「他の機種にも広げて」で全機種へ（トナラーは除く）。pf-key.js が、pf-kaiten.js の後に読みこむ
    ランプは「最高・大当・継続」。合算・BB はスロットの物なので出さない。
    ・上の欄の「大当たり」… 大当（まだ1回も回していない間は、最高＝これまでの一番）
    ・RUSH中の待ち画面の「○連チャン中」… 継続
@@ -55,7 +55,7 @@
       if (e.dataset.pfo || e.classList.contains('pf-kaiten') || e.closest('details')) return;
       const t = e.textContent.trim(), m = t.match(/^(\d+)\s*連(チャン中|チャン)?$/); if (!m) return;
       if (document.querySelector('#main-screen .pf-kaiten')) return;   // 当たりの画面は文字のまま
-      e.dataset.pfo = 1; e.innerHTML = '<span class="pfo">' + board(m[1], '継続') + '</span>';
+      e.dataset.pfo = 1; e.style.cssText += ';background:none;border:0;box-shadow:none;clip-path:none'; e.innerHTML = '<span class="pfo">' + board(m[1], '継続') + '</span>';
     });
   }
   const run = () => { head(); ren(); };
