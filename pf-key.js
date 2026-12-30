@@ -13,7 +13,7 @@
   if (!me || location.hostname.startsWith('lab.')) return;
   const yomu = (f) => { const s = document.createElement('script'); s.src = me.src.replace(/pf-key\.js.*$/, f); document.head.appendChild(s); };
   yomu('pf-kaiten.js?v=2');
-  if (location.hostname === 'ghoul.pachi-fukabori.com') yomu('pf-ooatari.js?v=1');   // 大当たり回数のカウンター：まずグールだけ（オーナー 2026-12-30「グールだけ、公開して　見てみる」）
+  if (location.hostname === 'ghoul.pachi-fukabori.com') yomu('pf-ooatari.js?v=2');   // 大当たり回数のカウンター：まずグールだけ（オーナー 2026-12-30「グールだけ、公開して　見てみる」）
 })();
 (function () {
   if (!window.matchMedia || !matchMedia('(hover: hover) and (pointer: fine)').matches) return;
