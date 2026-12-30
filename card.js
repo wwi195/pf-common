@@ -163,18 +163,24 @@ const ShareCard = (() => {
   }
 
   // ハマりの回転数の板：データカウンターの「スタート」（オーナー 2026-12-30）。画面の「○回転で当選」（pf-kaiten.js）と同じ形。右に「回転ハマり」を、数字の下にそろえて書く。cx＝全体の真ん中、mw＝使える幅
-  function hamariIta(ctx, cx, cy, mw, n, FONT, good) {   // good＝「○回転で当たり」（金色の文字。オーナー 2026-12-30「セグなしバージョンでてきた」）
-    const d = [...String(n).padStart(4, ' ')], W = 250 + d.length * 134, bh = 200, bw = W * bh / 248, t = good ? '回転で当たり' : '回転ハマり', GAP = 22, hikari = good ? 'rgba(255,170,0,' : 'rgba(90,150,255,';
+  // seg＝{ n:数字, moji:右の文字, lamp:[[左の文字, 高さ, 色, 大きさ]…], keta:けた数, iro:数字の色 }
+  const MIDORI = '#7ddc83', AKA = '#f0484c', KIE = '#4c5861';
+  const START_LAMP = [['スタート', 80, MIDORI], ['前日', 156, KIE], ['スタート', 212, KIE]];
+  function kazuIta(ctx, cx, cy, mw, seg, FONT, good) {
+    const d = [...String(seg.n).padStart(seg.keta || 4, ' ')], t = seg.moji, GAP = 22, bh = 200, hikari = good ? 'rgba(255,170,0,' : 'rgba(90,150,255,', lamp = seg.lamp || START_LAMP, iro = seg.iro || MIDORI;
     ctx.save();
+    const lf = (z) => { ctx.font = `700 ${z || 46}px sans-serif`; };
+    const LW = Math.max(168, Math.min(330, ...lamp.filter(([m]) => m !== 'スタート').map(([m, , , z]) => { lf(z); return ctx.measureText(m).width; })));   // 左の文字の幅。長い名前は330までに縮める
+    const x0 = LW + 78, W = x0 + 4 + d.length * 134, bw = W * bh / 248;
     ctx.font = `900 84px ${FONT}`; ctx.textBaseline = 'middle';
     const tw = ctx.measureText(t).width, k = Math.min(1, mw / (bw + GAP + tw));
     ctx.translate(cx - (bw + GAP + tw) * k / 2, cy - bh * k / 2); ctx.scale(k, k);
     ctx.save(); ctx.scale(bh / 248, bh / 248);
     ctx.shadowColor = hikari + '.6)'; ctx.shadowBlur = 26; ctx.fillStyle = '#050608'; roundRect(ctx, 2, 2, W - 4, 244, 16); ctx.fill(); ctx.shadowBlur = 0;
     ctx.strokeStyle = '#3a4148'; ctx.lineWidth = 4; ctx.stroke();
-    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.font = '700 46px sans-serif';
-    [['スタート', 80, '#7ddc83'], ['前日', 156, '#4c5861'], ['スタート', 212, '#4c5861']].forEach(([s, y, f]) => { ctx.save(); ctx.translate(28, y); if (s === 'スタート') ctx.scale(168 / ctx.measureText(s).width, 1); ctx.fillStyle = f; ctx.fillText(s, 0, 0); ctx.restore(); });
-    d.forEach((c, i) => segKeta(ctx, 246 + i * 134, 34, c, '#7ddc83', '#272f36'));
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    lamp.forEach(([m, y, f, z]) => { ctx.save(); lf(z); ctx.translate(28, y); const w = ctx.measureText(m).width; if (m === 'スタート' || w > LW) ctx.scale(LW / w, 1); ctx.fillStyle = f; ctx.fillText(m, 0, 0); ctx.restore(); });
+    d.forEach((c, i) => segKeta(ctx, x0 + i * 134, 34, c, iro, '#272f36'));
     ctx.restore();
     ctx.textAlign = 'left'; ctx.lineJoin = 'round';
     const x = bw + GAP, y = 214 * bh / 248 - ctx.measureText(t).actualBoundingBoxDescent, g = ctx.createLinearGradient(0, y - 42, 0, y + 42);
@@ -182,6 +188,13 @@ const ShareCard = (() => {
     ctx.lineWidth = 14; ctx.strokeStyle = good ? '#3a0008' : '#020614'; ctx.strokeText(t, x, y);
     ctx.shadowColor = hikari + '.8)'; ctx.shadowBlur = 24; ctx.fillStyle = g; ctx.fillText(t, x, y);
     ctx.restore();
+  }
+  // カードの中身ごとのセグ。渡す物が無い時（スロットなど）は文字のまま
+  function segOf(o) {
+    if (o.hamari) return { n: o.hamari, moji: o.kind === 'good' ? '回転で当たり' : '回転ハマり' };
+    if (o.renzoku) return { n: o.renzoku.n, moji: '回連続', keta: 3, iro: AKA, lamp: o.renzoku.moji.length > 1 ? [[o.renzoku.moji[0], 110, AKA, 50], [o.renzoku.moji[1], 186, AKA, 50]] : [[o.renzoku.moji[0], 150, AKA, 76]] };
+    if (o.tassei) return { n: o.tassei, moji: '回転達成！', keta: 6, lamp: [['累計', 110, MIDORI, 56], ['スタート', 186, MIDORI]] };
+    return null;
   }
 
   // 上：機種名と「シミュレーター」（オーナー 2026-12-30「機種名をサムネイルでも見れるように」「シミュレーターは…機種名よりは控えめ」）
@@ -247,6 +260,7 @@ const ShareCard = (() => {
 
     // ふかぼりちゃん（右下）と吹き出し。キャラがいるときは文字を左寄せの中央にする
     const face = o.faceImg;
+    const seg = segOf(o);
     const ita = o.saikou;   // 連チャンのカードだけ：右に「最高出玉数」の板 {honjitsu, kako}、連チャンの数字はデータカウンターの板（オーナー 2026-12-30。キャラは出さない）
     const cx = ita ? 336 : face ? 437 : W / 2;
     const mw = ita ? 570 : face ? 730 : W - 140;
@@ -283,7 +297,7 @@ const ShareCard = (() => {
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    title(ctx, o.machine, ita ? W / 2 : cx, ita || o.hamari ? W - 110 : mw, good);
+    title(ctx, o.machine, ita ? W / 2 : cx, ita || seg ? W - 110 : mw, good);
     if (ita) saikouIta(ctx, 640, 150, 508, 390, ita);
 
     // でかい数字
@@ -296,14 +310,14 @@ const ShareCard = (() => {
     ctx.strokeStyle = good ? '#3a0008' : '#020614';
     if (ita) segIta(ctx, cx - 285, 153, 327, 204, o.renchan);
     const m0 = ctx.measureText(big), oy = ita ? 348 - m0.actualBoundingBoxDescent : 255;   // 連チャンの文字は、セグの数字の下にそろえる（オーナー 2026-12-30）
-    if (o.hamari) hamariIta(ctx, cx, 255, mw, o.hamari, NUM, good); else ctx.strokeText(big, ox, oy);
+    if (seg) kazuIta(ctx, cx, 255, mw, seg, NUM, good); else ctx.strokeText(big, ox, oy);
     const gold = ctx.createLinearGradient(0, oy - bs / 2, 0, oy + bs / 2);
     if (good) { gold.addColorStop(0, '#fff8d6'); gold.addColorStop(0.45, '#ffd23a'); gold.addColorStop(1, '#e08a00'); }
     else { gold.addColorStop(0, '#ffffff'); gold.addColorStop(0.5, '#bcd4ff'); gold.addColorStop(1, '#6f8fd8'); }
     ctx.shadowColor = good ? 'rgba(255,170,0,.8)' : 'rgba(90,150,255,.8)';
     ctx.shadowBlur = 30;
     ctx.fillStyle = gold;
-    if (!o.hamari) ctx.fillText(big, ox, oy);
+    if (!seg) ctx.fillText(big, ox, oy);
     ctx.shadowBlur = 0;
 
     // 上位◯%（バッジ）
@@ -375,7 +389,7 @@ const ShareCard = (() => {
     if (typeof Share === 'undefined') return;
     const cfg = Share.config();
     const urlText = cfg.url.replace(/^https?:\/\//, '').replace(/\/$/, '');
-    const faceImg = o.saikou || o.hamari ? null : await loadFace(faceFor(o));
+    const faceImg = o.saikou || segOf(o) ? null : await loadFace(faceFor(o));
     const canvas = draw({ ...o, machine: o.machine || cfg.machine, urlText, faceImg, say: faceImg ? sayFor(o) : '' });
     const blob = await new Promise((res) => canvas.toBlob(res, 'image/png'));
     if (active === version && blob) Share.openImages([blob], o.text);
@@ -529,7 +543,11 @@ const ResultCards = (() => {
     const prev = counts.get(key) || { n: 0, p: 1 };
     const n = prev.n + 1, p = prev.p * rate;
     counts.set(key, { n, p });
-    if (n >= 2 && rare(p)) save(key, details('bad', label + n + unit + '連続', p, '', sub || '連続' + n + unit + 'の発生率', key));
+    if (n >= 2 && rare(p)) {
+      const o = details('bad', label + n + unit + '連続', p, '', sub || '連続' + n + unit + 'の発生率', key);
+      if (unit === '回') o.renzoku = { n, moji: /.外れ$/.test(label) ? [label.slice(0, -2), '外れ'] : [label] };   // 数字はセグ（連続＝赤）
+      save(key, o);
+    }
   }
   function single(yes, prob) { streak('single', yes, prob, '単発', '回', '初当たりから連チャンなし'); }
   function flash(miss, rate, label = '先バレ') { streak('flash', miss, rate, label + '外れ'); }
@@ -542,8 +560,8 @@ const ResultCards = (() => {
   function chain(n, balls, p, source, sub = '') {
     let memo = source && saikouOf.get(source);
     if (!memo || memo.balls !== balls) { memo = { balls, saikou: saikouRecord(balls) }; if (source) saikouOf.set(source, memo); }   // 単発も最高には数える
-    if (!Number.isFinite(n) || n < 2) return '';
-    const o = details('good', fmt(n) + '連チャン', p, '', '獲得出玉 ' + fmt(balls) + '発' + sub, 'chain');
+    if (!Number.isFinite(n) || n < 1) return '';   // 単発でもカードを作れる（オーナー 2026-12-30「基本、今回作った表示のカードにしたい」）
+    const o = details('good', n < 2 ? '単発' : fmt(n) + '連チャン', p, '', '獲得出玉 ' + fmt(balls) + '発' + sub, 'chain');
     o.renchan = n; o.saikou = memo.saikou;
     if (source && !seen.has(source)) {
       seen.add(source);
@@ -557,6 +575,21 @@ const ResultCards = (() => {
   }
   function mount(id) { anchor = id; }
   return { reset, chain, hit, drought, single, flash, history, streak, slot, mount, render };
+})();
+
+// ---- RUSH結果の画面：主役は上の「結果カード」。画面の写し（元の「結果を共有」）は「詳細結果を出す」にして、下に小さく置く（オーナー 2026-12-30） ----
+// 各機種の script.js は Share.button('#main-screen', '{chain}連チャン リザルト') などと書いている。その題名の時だけ見た目を変える（本日の収支・珍しい当たり・グラフの共有は、カードが無いので前のまま）
+(function () {
+  if (typeof Share === 'undefined' || !Share.button) return;
+  const org = Share.button;
+  Share.button = function (selector, title, opts = {}) {
+    const html = org(selector, title, opts);
+    if (opts.label || !/^(\{chain\}|RUSH \d+連)/.test(title)) return html;
+    return html.replace('class="share-btn', 'class="share-btn pf-shosai').replace(/>[^<]*<\/button>$/, '>詳細結果を出す</button>');
+  };
+  const st = document.createElement('style');
+  st.textContent = '.share-btn.pf-shosai{display:block;width:fit-content;margin:4px auto 0;padding:9px 14px;border:0;background:none;box-shadow:none;color:inherit;opacity:.75;font-size:12px;font-weight:700;text-decoration:underline;text-underline-offset:3px}';
+  document.head.appendChild(st);
 })();
 
 // ---- 大当たり履歴は直近50本まで（全機種・オーナー 2026-12-20） ----
@@ -595,7 +628,7 @@ function pfMilestoneLabel(m) {
     }
     const big = pfMilestoneLabel(m);
     const sub = parts.join('　');
-    const o = { kind: 'good', big, sub, p: null, unit: '', event: 'milestone', challenge: 'パチンコ深堀ちゃんねる',
+    const o = { kind: 'good', big, sub, p: null, unit: '', event: 'milestone', tassei: m, challenge: 'パチンコ深堀ちゃんねる',
       text: [machine + ' シミュレーター', big, sub, '#パチンコシミュレーター'].filter(Boolean).join('\n') };
     const pfAuto = window.PFAuto && window.PFAuto.isOn();
     if (pfAuto) window.PFAuto.hold();
