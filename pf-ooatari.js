@@ -17,13 +17,13 @@
   // レインボー：牙狼13の「6000ボーナス」の数字と同じ色・同じ速さで流れる（オーナー 2026-12-30）。つなぎ目で色が飛ばないよう、1周ぶん流す
   const NIJI = ['#ff3b3b', '#ff9d3b', '#ffe93b', '#3bff6a', '#3bcfff', '#6a3bff', '#ff3bcf', '#ff3b3b'];
   let id = 0;
-  // 回数で色が変わる（オーナー 2026-12-30）：0〜4＝白、5〜9＝水色（12-30 緑から変更）、10〜19＝黄、20〜39＝赤、40〜＝流れるレインボー
+  // 回数で色が変わる（オーナー 2026-12-30）：0〜4＝白、5〜9＝水色（12-30 緑から変更）、10〜19＝黄、20〜39＝赤、40〜＝流れるレインボー。「継続」だけは、何連チャンでも赤（12-30）
   const iro = (n) => (n >= 40 ? '' : n >= 20 ? '#f0484c' : n >= 10 ? '#ffe14d' : n >= 5 ? '#5fd0ff' : '#f4f7fa');
   const LAMP = ['最高', '大当', '継続'];
   function board(num, lamp) {
     const d = String(num).padStart(3, ' ').slice(-4), n = d.length, W = 24 + n * 130 + 6;
     const lw = 112, gap = (W - 24 - lw * 3) / 2;
-    const one = iro(+num), at = d.search(/\d/);   // at＝光っている一番左のけた
+    const one = lamp === '継続' ? '#f0484c' : iro(+num), at = d.search(/\d/);   // at＝光っている一番左のけた
     const lamps = LAMP.map((t, i) => { const x = 12 + i * (lw + gap), on = t === lamp; return `<rect x="${x}" y="10" width="${lw}" height="46" rx="5" fill="${on ? '#f0484c' : '#1b2228'}"/><text x="${x + lw / 2}" y="47" text-anchor="middle" font-size="40" font-weight="900" fill="${on ? '#160506' : '#343e47'}" font-family="sans-serif">${t}</text>`; }).join('');
     const seg = (c, i, on) => Object.keys(SEG).filter((k) => (c !== ' ' && ON[c].includes(k)) === on).map((k) => `<polygon points="${SEG[k]}" transform="translate(${26 + i * 130} 70) skewX(-5)"/>`).join('');
     const all = (on) => [...d].map((c, i) => seg(c, i, on)).join('');
