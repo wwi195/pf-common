@@ -2,10 +2,13 @@
    通常時：1秒に50回転で数えながら回し、当たり（演出が出る）で止まる（オーナー 2026-12-28。前は当たりまで一瞬でスキップ）。
      回転数・投資・持ち玉が増減するのを、4つの四角の場所に出す。結果画面は少し見せてから自動で次へ。
    RUSH：ST残り10回より多ければ高速消化、残り10回からは1回転ずつ0.2秒。
+   3段階（オーナー 2026-12-30「遅オート…今のオートは速オートとする」）：押すたびに 切 → 遅オート → 速オート → 切。
+     速オート＝上に書いた速さ。遅オート＝トナラーを撃破せよのオートと同じ速さ（通常時1秒に7.5回転、残り10回からは0.27秒、結果画面は1.2秒）。
+     遅→速は、押してから0.7秒後に速くなる。その間にもう1回押せば、速く回らずに切れる。
    オートは通常時もRUSH時も、自分で押すまでOFF（オーナー 12/20。前にあった「RUSHの時だけ自動でON」は廃止。rushAutoCheck は残っているが呼ばれていない）。
    営業終了の画面で一時停止。「はい（居座る）」を押すと再開し、以降は停止を押すまで止まらない。退店で終了。
    共有カードはオート中は0.5%以下の時だけ出る（card.js）。出たら一旦止まり、カードを閉じると再開。
-   最初の2択画面の上に「オート ON／OFF」の切り替え（初期値OFF・オーナー 12/20）。ONのまま選ぶとそのままオートで始まる。
+   最初の2択画面の上に「OFF／遅オート／速オート」の切り替え（初期値OFF・オーナー 12/20）。選んでおくと、そのままオートで始まる。
    「RUSHから打つ」ではRUSH終了画面で止まる（RUSH1回で完結）。
    演出中でボタンが押せない間は待つ。自分の速さで進む演出（鬼の歩きなど）は機種側でオート中だけ省く。
 
@@ -28,16 +31,22 @@
   const A = window.PF_AUTO;
   if (!A || typeof window.setState !== 'function') return;
 
-  const RESULT_MS = 900;   // 結果画面を見せる時間
   const SLOW_LEFT = 10;    // ST残りこの回数から1回転ずつ
-  const SLOW_MS = 200;     // 1回転ずつの間隔（0.3→0.2秒 オーナー 2026-12-22 休み明け反映）
-  const COUNT_MS = 20;     // 通常時の1回転（1秒に50回転）
+  // result＝結果画面を見せる時間、st＝ST残り10回からの1回転の間隔（速は0.3→0.2秒 オーナー 2026-12-22）、spin＝通常時の1回転、poll＝数字を書きかえる間隔（ミリ秒）
+  const MODE = {
+    oso: { name: '遅オート', tsugi: '押すと速オート', result: 1200, st: 270, spin: 200 / 1.5, poll: 40 },
+    haya: { name: '速オート', tsugi: '押すと停止', result: 900, st: 200, spin: 20, poll: 20 },
+  };
+  const KIRIKAE_MS = 700;  // 遅→速に変えてから、速く回り出すまで
+  let mode = 'haya';
+  const M = () => MODE[mode];
   let on = false;
   let paused = false;
   let timer = null;
+  let waiting = false;     // 次の一手を待っている間（timer が動いている間）
   let counting = null;     // 数えながら回している間のタイマー
   let held = false;        // 共有カード表示中
-  let wantAuto = false; // 2択画面の切り替え。全機種で初期OFF（オーナー 12/20）。PF_AUTO.defaultOff は残っていても影響なし
+  let wantAuto = ''; // 2択画面の切り替え。全機種で初期OFF（オーナー 12/20）。PF_AUTO.defaultOff は残っていても影響なし
 
   const css = document.createElement('style');
   css.textContent = `
@@ -46,14 +55,18 @@
   background:linear-gradient(135deg,#3a3a46,#15151c);color:#fff;font:700 14px/1 sans-serif;
   letter-spacing:.06em;box-shadow:0 4px 14px rgba(0,0,0,.5);cursor:pointer}
 #pf-auto-btn.on{background:linear-gradient(135deg,#ff5a5a,#a00f1e);border-color:#ffd0d0;animation:pfAutoPulse 1.2s ease-in-out infinite}
+#pf-auto-btn.on.oso{background:linear-gradient(135deg,#3f8cff,#12397f);border-color:#cfe2ff;animation:none}
+#pf-auto-btn small{display:block;margin-top:4px;font-size:10px;letter-spacing:0;font-weight:700;opacity:.9}
+#pf-auto-btn.on{padding:8px 16px;text-align:center}
 #pf-auto-btn.paused{background:linear-gradient(135deg,#d4a017,#5a3f08)}
 #pf-start ~ #pf-auto-btn,#pf-auto-btn.hide{display:none}
-.pfa-toggle{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 auto 12px;width:max-content;
-  padding:6px 8px 6px 16px;border-radius:999px;background:rgba(14,14,18,.88);border:1px solid rgba(255,255,255,.18);
+.pfa-toggle{display:flex;align-items:center;justify-content:center;gap:6px;margin:0 auto 12px;width:max-content;
+  padding:6px 8px;border-radius:999px;background:rgba(14,14,18,.88);border:1px solid rgba(255,255,255,.18);
   color:#fff;font:700 14px/1 sans-serif;box-shadow:0 4px 12px rgba(0,0,0,.4)}
 .pfa-toggle button{min-width:72px;padding:9px 14px;border-radius:999px;border:2px solid rgba(255,255,255,.35);
   background:rgba(255,255,255,.08);color:#fff;font:700 14px/1 sans-serif;cursor:pointer}
 .pfa-toggle button.sel{background:linear-gradient(135deg,#ff5a5a,#a00f1e);border-color:#ffd0d0;color:#fff}
+.pfa-toggle button.sel.oso{background:linear-gradient(135deg,#3f8cff,#12397f);border-color:#cfe2ff}
 .pfa-toggle button.sel.off{background:linear-gradient(135deg,#666,#333);border-color:#aaa}
 .pfa-count{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;box-sizing:border-box;
   border-radius:12px;border:3px solid var(--pf-lt,#ffe58a);background:#121018;color:#fff;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -72,7 +85,8 @@
   function paint() {
     btn.classList.toggle('on', on);
     btn.classList.toggle('paused', paused && !on);
-    btn.textContent = on ? '■ オート停止' : held ? (document.getElementById('complete-overlay') ? 'コンプリートで一時停止' : 'カード表示中（閉じると再開）') : paused ? '営業終了で一時停止' : '▶ オート';
+    btn.classList.toggle('oso', on && mode === 'oso');
+    if (on) { btn.innerHTML = `${M().name}<small>${M().tsugi}</small>`; } else btn.textContent = held ? (document.getElementById('complete-overlay') ? 'コンプリートで一時停止' : 'カード表示中（閉じると再開）') : paused ? '営業終了で一時停止' : '▶ オート';
     const box = document.getElementById('pf-start');
     btn.classList.toggle('hide', !!box && box.style.display !== 'none');
   }
@@ -95,10 +109,11 @@
 
   function later(ms, fn) {
     clearTimeout(timer);
-    timer = setTimeout(() => { if (on) fn(); }, ms);
+    waiting = true;
+    timer = setTimeout(() => { waiting = false; if (on) fn(); }, ms);
   }
 
-  // 通常時：数えながら回す。1秒に50回転。見た目は上の数字と、4つの四角の場所の大きな数字だけを書きかえる（全部描き直すと重い）
+  // 通常時：数えながら回す。見た目は上の数字と、4つの四角の場所の大きな数字だけを書きかえる（全部描き直すと重い）
   function showCount() {
     const pad = document.querySelector('#main-screen .pf-pad');
     if (!pad) return;
@@ -124,9 +139,9 @@
       if (!on || A.state() !== A.normalIdle) { endCount(); return; }
       const now = performance.now();
       if (document.getElementById('taiten-confirm')) { last = now; return; }   // 「退店しますか？」の間は回さない
-      const n = Math.min(50, Math.floor((now - last) / COUNT_MS));   // 画面が裏にある間は1秒に1回しか呼ばれないので、まとめて追いつく
+      const n = Math.min(50, Math.floor((now - last) / M().spin));   // 画面が裏にある間は1秒に1回しか呼ばれないので、まとめて追いつく
       if (n < 1) return;
-      last = n === 50 ? now : last + n * COUNT_MS;
+      last = n === 50 ? now : last + n * M().spin;
       for (let i = 0; i < n; i++) {
         if (checkEigyoAlert()) { endCount(); return; }
         if (runNormalSpin()) {
@@ -138,7 +153,7 @@
       }
       renderHeader();
       showCount();
-    }, COUNT_MS);
+    }, M().poll);
   }
 
   function step(s) {
@@ -148,21 +163,27 @@
     if (window.PF_RUSH_ONLY && (A.rushEndStates || []).includes(s)) { stop(); return; }
     if (s === A.normalIdle) {
       if (rushAuto) { rushAuto = false; stop(); return; }   // RUSHで自動ONにした分は、通常時に戻ったら止める
-      later(typeof game !== 'undefined' && game.missNote ? RESULT_MS : 150, countUp); return;   // 「はずれ」の文字は、結果画面と同じ長さだけ見せる
+      later(typeof game !== 'undefined' && game.missNote ? M().result : 150, countUp); return;   // 「はずれ」の文字は、結果画面と同じ長さだけ見せる
     }
     if ([].concat(A.rushIdle || []).includes(s)) {   // rushIdle は1つでも配列でも可（SAOは sr_idle／wou_idle）
       if (A.fastBusy && A.fastBusy()) return;              // 高速消化が終われば rushIdle に戻ってくる
       if (A.stRemaining() > SLOW_LEFT) later(400, () => A.rushFast());
-      else later(SLOW_MS, () => A.rushSpin());
+      else later(M().st, () => A.rushSpin());
       return;
     }
     const h = A.steps && A.steps[s];
     // 結果画面を見せる時間。機種ごとに resultMs(state) で長くできる（鬼がかり2の6000ボーナスなど）
-    const ms = (A.resultMs && A.resultMs(s)) || RESULT_MS;
+    const ms = (A.resultMs && A.resultMs(s)) || M().result;
     if (h) later(ms, () => press(h, s, 0));
   }
 
-  function start() { on = true; paused = false; held = false; paint(); step(A.state()); }
+  // 遅→速。数えている途中・次の一手を待っている途中だけ、待ってからやり直す（演出の途中なら、次の画面から速くなる）
+  function speedUp() {
+    const redo = !!counting || waiting;
+    mode = 'haya'; endCount(); paint();
+    if (redo) later(KIRIKAE_MS, () => step(A.state()));
+  }
+  function start() { on = true; paused = false; held = false; waiting = false; paint(); step(A.state()); }
   function stop() {
     on = false; paused = false; held = false; rushAuto = false; clearTimeout(timer); paint();
     // 数えている途中で止めたら、画面を描き直して4つの四角を戻す
@@ -197,18 +218,19 @@
     if (!box || box.querySelector('.pfa-toggle')) return;
     const t = document.createElement('div');
     t.className = 'pfa-toggle';
-    t.innerHTML = '<span>オート</span><button type="button" data-v="1">ON</button><button type="button" data-v="0">OFF</button>';
+    t.innerHTML = '<button type="button" data-v="">オートOFF</button><button type="button" data-v="oso">遅オート</button><button type="button" data-v="haya">速オート</button>';
     const paintT = () => t.querySelectorAll('button').forEach((b) => {
-      const sel = (b.dataset.v === '1') === wantAuto;
+      const sel = b.dataset.v === wantAuto;
       b.classList.toggle('sel', sel);
       b.classList.toggle('off', sel && !wantAuto);
+      b.classList.toggle('oso', sel && wantAuto === 'oso');
     });
-    t.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; wantAuto = b.dataset.v === '1'; paintT(); });
+    t.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; wantAuto = b.dataset.v; paintT(); });
     paintT();
     box.insertBefore(t, box.firstChild);
     box.querySelectorAll('.pfs-normal, .pfs-rush').forEach((b) => b.addEventListener('click', () => {
       paint();
-      if (wantAuto) setTimeout(start, 300);
+      if (wantAuto) { mode = wantAuto; setTimeout(start, 300); }
     }));
     new MutationObserver(() => { if (box.style.display !== 'none') stop(); paint(); }).observe(box, { attributes: true, attributeFilter: ['style'] });
   }
@@ -216,8 +238,9 @@
   else mountToggle();
 
   btn.addEventListener('click', () => {
-    if (on) { if (rushAuto || isRushState()) rushOptOut = true; stop(); }
-    else { rushAuto = false; start(); }
+    if (on && mode === 'oso') speedUp();
+    else if (on) { if (rushAuto || isRushState()) rushOptOut = true; stop(); }
+    else { rushAuto = false; if (!held && !paused) mode = 'oso'; start(); }
   });
   function isRushState() { const s = A.state(); return s !== A.normalIdle && [].concat(A.rushIdle || []).includes(s); }
 
@@ -243,6 +266,6 @@
 
   // pf-day.js が営業終了を自動で進めた後に呼ぶ（止まっていたら再開）
   function resume() { if (paused) start(); }
-  window.PFAuto = { start, stop, hold, release, resume, isOn: () => on };
+  window.PFAuto = { start, stop, hold, release, resume, isOn: () => on, mode: () => (on ? mode : '') };
   paint();
 })();
