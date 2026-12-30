@@ -170,7 +170,9 @@
         if ('dayNumber' in s) s.dayNumber = 1;
         if ('dayStartSpins' in s) s.dayStartSpins = 0;
       }
+      if (s && Array.isArray(s.log)) s.log = [];   // 前の遊技の記録が残らないように（消していない機種があった）
       const r = origReset.apply(this, arguments);
+      if (typeof window.renderLog === 'function') window.renderLog();
       paintSnack(); // 換金の記録の箱をすぐ消す
       return r;
     };

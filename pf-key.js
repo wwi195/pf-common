@@ -13,8 +13,9 @@
   if (!me || location.hostname.startsWith('lab.')) return;
   const yomu = (f) => { const s = document.createElement('script'); s.async = false; s.src = me.src.replace(/pf-key\.js.*$/, f); document.head.appendChild(s); };
   yomu('pf-kaiten.js?v=2');
+  yomu('pf-oshi.js?v=1');   // 続けて押した時の押し間違いを防ぐ
   if (!location.pathname.startsWith('/tonara/')) yomu('pf-fit.js?v=1');   // 画面の低いスマホで、進むボタンを画面に収める。トナラーは座席表があるので別
-  if (!location.pathname.startsWith('/tonara/')) yomu('pf-ooatari.js?v=7');   // 大当たり回数のカウンター：全機種（オーナー 2026-12-30「他の機種にも広げて」）。トナラーは上の枠が低いので読まない
+  if (!location.pathname.startsWith('/tonara/')) yomu('pf-ooatari.js?v=8');   // 大当たり回数のカウンター：全機種（オーナー 2026-12-30「他の機種にも広げて」）。トナラーは上の枠が低いので読まない
 })();
 (function () {
   if (!window.matchMedia || !matchMedia('(hover: hover) and (pointer: fine)').matches) return;

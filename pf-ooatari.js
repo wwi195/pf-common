@@ -37,15 +37,18 @@
   }
   window.pfOoatariBoard = board;
   const num = (t) => +(String(t).replace(/,/g, '').match(/\d+/) || [0])[0];
-  const KEY = 'pf-ooatari-best2000:' + location.pathname.replace(/index\.html$/, '');
+  const KEY = 'pf-ooatari-best2000b:' + location.pathname.replace(/index\.html$/, '');
   const ICHINICHI = 2000;   // 1日の回転数。これを過ぎてからの回数は「最高」に入れない
   function head() {
     const v = document.querySelector('#pf-hits') || document.querySelector('.hs-hits #total-hit-count'); if (!v) return;
     const box = v.closest('.pf-hits,.hs-hits'), s = document.getElementById('pf-start');
     const n = num(v.textContent), G = typeof game !== 'undefined' ? game : {};
     // 打つ前（空き台）＝最初の2択の画面か、まだ1回も回していない間
-    const mae = (!!s && s.getClientRects().length > 0) || G.state === 'welcome' || (G.state === 'normal_idle' && G.totalSpins === 0 && !n); let best = 0;
-    try { best = +localStorage.getItem(KEY) || 0; if (n > best && !(G.totalSpins > ICHINICHI)) { localStorage.setItem(KEY, n); best = n; } } catch (e) { /* 覚えられない時は「最高」を出さないだけ */ }
+    const erabi = !!s && s.getClientRects().length > 0;
+    const mae = erabi || G.state === 'welcome' || (G.state === 'normal_idle' && G.totalSpins === 0 && !n); let best = 0;
+    // 最初の画面に戻る時、回転数が先に0になり、前の遊技の合計が「最高」に入ることがあった。打つ前の画面では覚えない（2026-12-31）
+    const oboeru = !erabi && !(G.totalSpins > ICHINICHI) && !(G.totalSpins === 0 && /^(normal_idle|welcome|spec_select)$/.test(G.state));
+    try { best = +localStorage.getItem(KEY) || 0; if (n > best && oboeru) { localStorage.setItem(KEY, n); best = n; } } catch (e) { /* 覚えられない時は「最高」を出さないだけ */ }
     const key = mae && best ? '最高' + best : '大当' + n;
     if (box.dataset.pfo === key) return; box.dataset.pfo = key;
     let b = box.querySelector('.pfo-box'); if (!b) { b = document.createElement('div'); b.className = 'pfo-box'; box.appendChild(b); }
