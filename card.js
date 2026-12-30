@@ -40,6 +40,23 @@ function onceInText(p, unit) {
   return `${unit ? `${unit}` : ''}約${Math.round(1 / p).toLocaleString()}回に1回`;
 }
 
+// ---- 最高出玉（オーナー 2026-12-30）：機種ごとに、1回のRUSHの獲得出玉の一番を端末の中だけに覚える。day＝その日の日付、honjitsu＝その日の一番、kako＝これまでの一番 ----
+function saikouNext(old, day, balls) {
+  const o = old || {}, n = Math.max(0, Math.round(balls) || 0), num = (v) => (v > 0 ? v : 0);
+  const honjitsu = Math.max(o.day === day ? num(o.honjitsu) : 0, n);
+  return { day, honjitsu, kako: Math.max(num(o.kako), honjitsu) };
+}
+let saikouMemo = null;   // 端末に覚えられない時（プライベートブラウズなど）は、開いている間だけ
+function saikouRecord(balls) {
+  const key = 'pf-saikou:' + location.pathname.replace(/index\.html$/, ''), t = new Date();
+  const day = [t.getFullYear(), t.getMonth() + 1, t.getDate()].join('-');
+  let old = saikouMemo;
+  try { old = JSON.parse(localStorage.getItem(key)) || old; } catch (e) { /* 読めない時は、開いている間の記録を使う */ }
+  saikouMemo = saikouNext(old, day, balls);
+  try { localStorage.setItem(key, JSON.stringify(saikouMemo)); } catch (e) { /* 覚えられなくてもカードは出す */ }
+  return saikouMemo;
+}
+
 const ShareCard = (() => {
   const jobs = new Map();
   const shown = new Set();
@@ -68,6 +85,123 @@ const ShareCard = (() => {
     ctx.arcTo(x, y + h, x, y, r);
     ctx.arcTo(x, y, x + w, y, r);
     ctx.closePath();
+  }
+
+  // 連チャン数の板：データカウンターの「継続」。pf-ooatari.js の板と同じ形（4けたになったら、幅に合わせて縮めて下にそろえる）
+  const SEG = { a: '8,0 92,0 70,24 30,24', b: '100,6 76,30 76,74 90,87 100,80', c: '100,174 76,150 76,106 90,93 100,100', d: '30,156 70,156 92,180 8,180', e: '0,174 24,150 24,106 10,93 0,100', f: '0,6 24,30 24,74 10,87 0,80', g: '28,78 72,78 84,90 72,102 28,102 16,90' };
+  const SEG_ON = ['abcdef', 'bc', 'abged', 'abgcd', 'fgbc', 'afgcd', 'afgedc', 'abc', 'abcdefg', 'abcdfg'];
+  function segKeta(ctx, x, y, c, on, off) {   // 1けた分（7本の棒）
+    ctx.save(); ctx.translate(x, y); ctx.transform(1, 0, -Math.tan(Math.PI / 36), 1, 0, 0);
+    Object.keys(SEG).forEach((g) => {
+      ctx.beginPath(); SEG[g].split(' ').forEach((p, j) => ctx[j ? 'lineTo' : 'moveTo'](...p.split(',').map(Number))); ctx.closePath();
+      ctx.fillStyle = c !== ' ' && SEG_ON[c].includes(g) ? on : off; ctx.fill();
+    });
+    ctx.restore();
+  }
+  function segIta(ctx, x, y, w, h, n) {
+    const d = [...String(n).padStart(3, ' ')], W = 30 + d.length * 130, k = Math.min(w / W, h / 262);
+    ctx.save();
+    ctx.translate(x, y + h - 262 * k); ctx.scale(k, k);
+    ctx.shadowColor = 'rgba(255,170,0,.55)'; ctx.shadowBlur = 26; ctx.fillStyle = '#050608'; roundRect(ctx, 0, 0, W, 262, 14); ctx.fill(); ctx.shadowBlur = 0;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.font = '900 40px sans-serif';
+    ['最高', '大当', '継続'].forEach((t, i) => {
+      const lx = 12 + i * (112 + (W - 360) / 2), on = i === 2;
+      ctx.fillStyle = on ? '#f0484c' : '#1b2228'; roundRect(ctx, lx, 10, 112, 46, 5); ctx.fill();
+      ctx.fillStyle = on ? '#160506' : '#343e47'; ctx.fillText(t, lx + 56, 47, 104);
+    });
+    d.forEach((c, i) => segKeta(ctx, 26 + i * 130, 70, c, '#f0484c', '#232c32'));
+    ctx.restore();
+  }
+
+  // 「最高出玉数」の板：上が本日最高、下が過去最高。写真の配色をまねて、線と色だけで自作（写真は使わない）
+  function saikouIta(ctx, x, y, w, h, v) {
+    const P = (pts, f) => { ctx.beginPath(); pts.forEach(([a, b], i) => ctx[i ? 'lineTo' : 'moveTo'](a, b)); ctx.closePath(); ctx.fillStyle = f; ctx.fill(); };
+    const niji = (x0, y0, x1, y1) => { const g = ctx.createLinearGradient(x0, y0, x1, y1); [['#8a5bb5', 0], ['#5f8fd0', .2], ['#6cc3d8', .36], ['#7fc77a', .52], ['#e8dc6a', .68], ['#e89a50', .83], ['#c9564c', 1]].forEach(([c, t]) => g.addColorStop(t, c)); return g; };
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 22; ctx.fillStyle = '#b9bcc4'; ctx.fillRect(x, y, w, h); ctx.shadowBlur = 0;
+    const e = 13, hh = h * .235, fr = ctx.createLinearGradient(x, y, x + w, y + h);
+    ['#fafbff', '#a3a7b3', '#eef0f6', '#9da2ae', '#f4f5fa'].forEach((c, i) => fr.addColorStop(i / 4, c)); ctx.fillStyle = fr; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = niji(0, y, 0, y + h); ctx.fillRect(x + 4, y + hh, 5, h - hh - 14); ctx.fillRect(x + w - 9, y + hh, 5, h - hh - 14);   // 両はしの虹
+    // 見出し
+    P([[x + e, y + 9], [x + w - e, y + 9], [x + w - e, y + hh - 22], [x + w - e - 20, y + hh - 4], [x + e + 20, y + hh - 4], [x + e, y + hh - 22]], niji(0, y + 9, 0, y + hh - 4));
+    ctx.fillStyle = 'rgba(255,255,255,.16)'; ctx.fillRect(x + e, y + 9, w - e * 2, (hh - 13) * .42);
+    ctx.lineJoin = 'round'; ctx.textBaseline = 'middle';
+    const ji = (t, px, py, size, fam, fill, line, lw, al = 'center') => { ctx.font = `900 ${size}px ${fam}`; ctx.textAlign = al; ctx.lineWidth = lw; ctx.strokeStyle = line; ctx.strokeText(t, px, py); ctx.fillStyle = fill; ctx.fillText(t, px, py); };
+    ctx.letterSpacing = '6px'; ji('最高出玉数', x + w / 2 + 3, y + hh / 2 + 4, 50, JP, '#fff', '#15151a', 11); ctx.letterSpacing = '0px';
+    // 2つの段
+    const top = y + hh + 3, rh = (h - hh - 3 - e - 6) / 2, lw = w * .292;
+    [['本日', v.honjitsu], ['過去', v.kako]].forEach(([l, n], i) => {
+      const ry = top + i * (rh + 6);
+      [[x + e, lw], [x + e + lw + 6, w - e * 2 - lw - 6]].forEach(([bx, bw]) => {
+        ctx.save(); ctx.beginPath(); ctx.rect(bx, ry, bw, rh); ctx.clip();
+        const g = ctx.createLinearGradient(bx, ry, bx + bw, ry + rh); g.addColorStop(0, '#d9d3a6'); g.addColorStop(.5, '#f1eed6'); g.addColorStop(1, '#cfc896'); ctx.fillStyle = g; ctx.fillRect(bx, ry, bw, rh);
+        // ひし形の地模様
+        const d = 34; for (let a = -1; a * d < bw + rh; a++) for (let b = -1; b * d < bw + rh; b++) if ((a + b) % 2 === 0) { const cx0 = bx + a * d, cy0 = ry + b * d; if (cy0 > ry + rh + d) continue; P([[cx0, cy0 - d + 2], [cx0 + d - 2, cy0], [cx0, cy0 + d - 2], [cx0 - d + 2, cy0]], `rgba(${['255,255,250,.42', '176,168,108,.20', '255,255,250,.18', '150,160,90,.14', '255,255,250,.30'][Math.abs((a * 13 + b * 29 + a * b * 7 + i * 3) % 5)]})`); }
+        ctx.restore(); ctx.strokeStyle = 'rgba(70,68,60,.75)'; ctx.lineWidth = 2; ctx.strokeRect(bx, ry, bw, rh);
+      });
+      ji(l, x + e + lw * .37, ry + rh * .3, 43, JP, '#fff', '#a5352a', 9); ji('最高', x + e + lw * .63, ry + rh * .71, 43, JP, '#fff', '#a5352a', 9);
+      ji('玉', x + w - e - 32, ry + rh * .68, 42, JP, '#fff', '#26262b', 8);
+      const t = String(Math.round(n)), rx = Math.round(x + w - e - 62), mx = Math.round(w - e * 2 - lw - 6 - 78), F = "'Arial Black','Hiragino Kaku Gothic StdN','Hiragino Sans','Noto Sans JP',sans-serif";
+      // 数字：縦長・右に傾けた赤（幅に合わせて縮める）
+      ctx.font = `900 100px ${F}`; const sx = Math.min(.8, mx / ctx.measureText(t).width);
+      // 数字だけ、質の良くない液晶のような粗いドットにする（オーナー 2026-12-30）：小さい絵に描いて、ぼかさずに引きのばす。D＝1ドットの大きさ（オーナー「少し粗い」）
+      const D = 2, bw = Math.ceil((mx + 40) / D), bh = Math.ceil(rh / D), low = document.createElement('canvas'); low.width = bw; low.height = bh;
+      const L = low.getContext('2d', { willReadFrequently: true }), X = rx - mx - 22;
+      L.setTransform(1 / D, 0, 0, 1 / D, 0, 0); L.translate(rx - X, rh * .53); L.transform(sx, 0, -.14, 1.12, 0, 0); L.font = `900 100px ${F}`; L.textAlign = 'right'; L.textBaseline = 'middle'; L.lineJoin = 'round';
+      let iro = '#e4362a';
+      if (n > 50000) { const tw = L.measureText(t).width; iro = L.createLinearGradient(-tw, 0, 0, 0); ['#ff3b3b', '#ff9d3b', '#ffe93b', '#3bff6a', '#3bcfff', '#6a3bff', '#ff3bcf'].forEach((c, k) => iro.addColorStop(k / 6, c)); }   // 5万を超えたらレインボー（オーナー 2026-12-30）。それまでは赤
+      L.lineWidth = 11; L.strokeStyle = '#2a0705'; L.strokeText(t, 0, 0); L.fillStyle = iro; L.fillText(t, 0, 0);
+      const px = L.getImageData(0, 0, bw, bh), q = px.data;   // 色の数もへらす（なめらかなふちを消して、ギザギザにする）
+      for (let k = 0; k < q.length; k += 4) { q[k + 3] = q[k + 3] < 110 ? 0 : 255; for (let z = 0; z < 3; z++) q[k + z] = Math.min(255, Math.round(q[k + z] / 24) * 24); }
+      L.putImageData(px, 0, 0);
+      ctx.save(); ctx.beginPath(); ctx.rect(x + e + lw + 6, ry, w - e * 2 - lw - 6, rh); ctx.clip(); ctx.imageSmoothingEnabled = false; ctx.drawImage(low, X, Math.round(ry), bw * D, bh * D);
+      // 液晶のドットのすき間（数字の上だけ、うっすら）
+      ctx.fillStyle = 'rgba(0,0,0,.09)'; for (let b = 0; b < bh; b++) for (let a = 0; a < bw; a++) if (q[(b * bw + a) * 4 + 3]) { ctx.fillRect(X + a * D, Math.round(ry) + b * D + D - 1, D, 1); ctx.fillRect(X + a * D + D - 1, Math.round(ry) + b * D, 1, D - 1); }
+      ctx.restore();
+    });
+    ctx.restore();
+  }
+
+  // ハマりの回転数の板：データカウンターの「スタート」（オーナー 2026-12-30）。画面の「○回転で当選」（pf-kaiten.js）と同じ形。右に「回転ハマり」を、数字の下にそろえて書く。cx＝全体の真ん中、mw＝使える幅
+  function hamariIta(ctx, cx, cy, mw, n, FONT) {
+    const d = [...String(n).padStart(4, ' ')], W = 250 + d.length * 134, bh = 200, bw = W * bh / 248, t = '回転ハマり', GAP = 22;
+    ctx.save();
+    ctx.font = `900 84px ${FONT}`; ctx.textBaseline = 'middle';
+    const tw = ctx.measureText(t).width, k = Math.min(1, mw / (bw + GAP + tw));
+    ctx.translate(cx - (bw + GAP + tw) * k / 2, cy - bh * k / 2); ctx.scale(k, k);
+    ctx.save(); ctx.scale(bh / 248, bh / 248);
+    ctx.shadowColor = 'rgba(90,150,255,.6)'; ctx.shadowBlur = 26; ctx.fillStyle = '#050608'; roundRect(ctx, 2, 2, W - 4, 244, 16); ctx.fill(); ctx.shadowBlur = 0;
+    ctx.strokeStyle = '#3a4148'; ctx.lineWidth = 4; ctx.stroke();
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.font = '700 46px sans-serif';
+    [['スタート', 80, '#7ddc83'], ['前日', 156, '#4c5861'], ['スタート', 212, '#4c5861']].forEach(([s, y, f]) => { ctx.save(); ctx.translate(28, y); if (s === 'スタート') ctx.scale(168 / ctx.measureText(s).width, 1); ctx.fillStyle = f; ctx.fillText(s, 0, 0); ctx.restore(); });
+    d.forEach((c, i) => segKeta(ctx, 246 + i * 134, 34, c, '#7ddc83', '#272f36'));
+    ctx.restore();
+    ctx.textAlign = 'left'; ctx.lineJoin = 'round';
+    const x = bw + GAP, y = 214 * bh / 248 - ctx.measureText(t).actualBoundingBoxDescent, g = ctx.createLinearGradient(0, y - 42, 0, y + 42);
+    g.addColorStop(0, '#ffffff'); g.addColorStop(0.5, '#bcd4ff'); g.addColorStop(1, '#6f8fd8');
+    ctx.lineWidth = 14; ctx.strokeStyle = '#020614'; ctx.strokeText(t, x, y);
+    ctx.shadowColor = 'rgba(90,150,255,.8)'; ctx.shadowBlur = 24; ctx.fillStyle = g; ctx.fillText(t, x, y);
+    ctx.restore();
+  }
+
+  // 上：機種名と「シミュレーター」（オーナー 2026-12-30「機種名をサムネイルでも見れるように」「シミュレーターは…機種名よりは控えめ」）
+  // 横に並べて機種名が小さくなる長い名前は、2段にして機種名の大きさを守る
+  function title(ctx, name, cx, mw, good) {
+    const SIM = 'シミュレーター', w = (t, s) => { ctx.font = `900 ${s}px ${JP}`; return ctx.measureText(t).width; };
+    const put = (t, s, x, y, line) => { ctx.font = `900 ${s}px ${JP}`; ctx.lineWidth = line; ctx.strokeText(t, x, y); ctx.fillText(t, x, y); };
+    ctx.save();
+    ctx.lineJoin = 'round'; ctx.strokeStyle = good ? '#2a0006' : '#020614'; ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle';
+    let s = 88;
+    const all = () => w(name, s) + s * 0.28 + w(SIM, s * 0.56);
+    while (all() > mw && s > 20) s -= 2;
+    let two = 72;
+    while (w(name, two) > mw && two > 20) two -= 2;
+    if (s >= 60 || s >= two) {   // 1段：下をそろえる
+      const n = w(name, s), x = cx - all() / 2, y = 88;
+      ctx.textAlign = 'left';
+      put(name, s, x, y, 16); put(SIM, s * 0.56, x + n + s * 0.28, y + s * 0.19, 12);
+    } else { ctx.textAlign = 'center'; put(name, two, cx, 66, 14); put(SIM, 36, cx, 121, 10); }
+    ctx.restore();
   }
 
   // 1200×675（Xの横長）のカードを描く
@@ -113,8 +247,9 @@ const ShareCard = (() => {
 
     // ふかぼりちゃん（右下）と吹き出し。キャラがいるときは文字を左寄せの中央にする
     const face = o.faceImg;
-    const cx = face ? 437 : W / 2;
-    const mw = face ? 730 : W - 140;
+    const ita = o.saikou;   // 連チャンのカードだけ：右に「最高出玉数」の板 {honjitsu, kako}、連チャンの数字はデータカウンターの板（オーナー 2026-12-30。キャラは出さない）
+    const cx = ita ? 336 : face ? 437 : W / 2;
+    const mw = ita ? 570 : face ? 730 : W - 140;
     if (face) {
       const fh = 400;
       const fw = face.width * fh / face.height;
@@ -148,26 +283,27 @@ const ShareCard = (() => {
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    // 上：機種名
-    ctx.fillStyle = '#fff';
-    fit(ctx, o.machine + ' シミュレーター', 900, 40, JP, mw);
-    ctx.fillText(`${o.machine} シミュレーター`, cx, 80);
+    title(ctx, o.machine, ita ? W / 2 : cx, ita || o.hamari ? W - 110 : mw, good);
+    if (ita) saikouIta(ctx, 640, 150, 508, 390, ita);
 
     // でかい数字
-    const big = o.big;
-    const bs = fit(ctx, big, 900, 190, NUM, mw);
+    const big = ita ? '連チャン' : o.big;
+    const ox = ita ? cx + 160 : cx;
+    const bs = fit(ctx, big, 900, 190, NUM, ita ? 236 : mw);
     ctx.font = `900 ${bs}px ${NUM}`;
     ctx.lineJoin = 'round';
     ctx.lineWidth = 16;
     ctx.strokeStyle = good ? '#3a0008' : '#020614';
-    ctx.strokeText(big, cx, 255);
-    const gold = ctx.createLinearGradient(0, 255 - bs / 2, 0, 255 + bs / 2);
+    if (ita) segIta(ctx, cx - 285, 153, 327, 204, o.renchan);
+    const m0 = ctx.measureText(big), oy = ita ? 348 - m0.actualBoundingBoxDescent : 255;   // 連チャンの文字は、セグの数字の下にそろえる（オーナー 2026-12-30）
+    if (o.hamari) hamariIta(ctx, cx, 255, mw, o.hamari, NUM); else ctx.strokeText(big, ox, oy);
+    const gold = ctx.createLinearGradient(0, oy - bs / 2, 0, oy + bs / 2);
     if (good) { gold.addColorStop(0, '#fff8d6'); gold.addColorStop(0.45, '#ffd23a'); gold.addColorStop(1, '#e08a00'); }
     else { gold.addColorStop(0, '#ffffff'); gold.addColorStop(0.5, '#bcd4ff'); gold.addColorStop(1, '#6f8fd8'); }
     ctx.shadowColor = good ? 'rgba(255,170,0,.8)' : 'rgba(90,150,255,.8)';
     ctx.shadowBlur = 30;
     ctx.fillStyle = gold;
-    ctx.fillText(big, cx, 255);
+    if (!o.hamari) ctx.fillText(big, ox, oy);
     ctx.shadowBlur = 0;
 
     // 上位◯%（バッジ）
@@ -198,10 +334,11 @@ const ShareCard = (() => {
     // 下：URLと挑戦の一言
     ctx.fillStyle = 'rgba(0,0,0,.45)';
     ctx.fillRect(24, H - 86, W - 48, 62);
-    ctx.font = `bold 30px ${JP}`;
+    const foot = o.challenge || 'あなたも挑戦 →';
+    fit(ctx, foot + '　' + (o.urlText || ''), 'bold', 30, JP, W - 112);
     ctx.textAlign = 'left';
     ctx.fillStyle = '#ffe28a';
-    ctx.fillText(o.challenge || 'あなたも挑戦 →', 56, H - 55);
+    ctx.fillText(foot, 56, H - 55);
     ctx.textAlign = 'right';
     ctx.fillStyle = '#9fd0ff';
     ctx.fillText(o.urlText || '', W - 56, H - 55);
@@ -238,7 +375,7 @@ const ShareCard = (() => {
     if (typeof Share === 'undefined') return;
     const cfg = Share.config();
     const urlText = cfg.url.replace(/^https?:\/\//, '').replace(/\/$/, '');
-    const faceImg = await loadFace(faceFor(o));
+    const faceImg = o.saikou || o.hamari ? null : await loadFace(faceFor(o));
     const canvas = draw({ ...o, machine: o.machine || cfg.machine, urlText, faceImg, say: faceImg ? sayFor(o) : '' });
     const blob = await new Promise((res) => canvas.toBlob(res, 'image/png'));
     if (active === version && blob) Share.openImages([blob], o.text);
@@ -282,15 +419,13 @@ const ShareCard = (() => {
 })();
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { rankPctText, luckLabel, rankLine, onceInText, CARD_AUTO_LIMIT };
+  module.exports = { saikouNext, rankPctText, luckLabel, rankLine, onceInText, CARD_AUTO_LIMIT };
 }
 
 
 // Cards are snapshots. Keep one per category through the current visit, even after the next spin.
 const ResultCards = (() => {
   const QUICK_MAX_SPINS = 5;
-  // チャージを当たりに数えない機種では、HTML側でハマりカードだけ一時停止。
-  const droughtEnabled = typeof document === 'undefined' || document.currentScript?.dataset?.drought !== 'off';
   const items = new Map();
   const seen = new WeakSet();
   const counts = new Map();
@@ -355,18 +490,29 @@ const ResultCards = (() => {
     }
   }
 
+  // ハマりのカード：出現率1%未満だけ。全機種（オーナー 2026-12-30「各機種…1%未満のはまりをした時…カードが出るように」。12-18 からグール系などで止めていた data-drought="off" は、もう見ない）
+  function dryCard(n, p, unit, sub) {
+    const o = details('bad', fmt(n) + unit + 'ハマり', p, '', sub, 'dry');
+    if (unit === '回転') o.hamari = n;   // カードの数字は「スタート」のデータカウンター
+    save('dry', o);
+    return o;
+  }
   function drought(n, rate, unit = '回転', label = '初当たり') {
-    if (!droughtEnabled) return;
     if (n < 1 || !(rate > 0 && rate < 1)) return;
     const p = Math.exp(n * Math.log1p(-rate));
-    if (rare(p)) save('dry', details('bad', fmt(n) + unit + 'ハマり', p, '', label + 'なし', 'dry'));
+    if (rare(p)) dryCard(n, p, unit, label + 'なし');
   }
 
   function hit(n, rate, unit = '回転', label = '初当たり', quick = true) {
     if (label === '初当たり' && rate > 0 && typeof window !== 'undefined') window.PF_HIT_RATE = rate; // 記念カード（甘デジ判定）用
     if (n < 1 || !(rate > 0 && rate < 1)) return;
     // 第n回転での当選は、直前のn-1回転だけが外れ。
-    drought(n - 1, rate, unit, label);
+    // ハマりは、当たって回転数が決まった時に1回だけ自動で出す（回数は当たった回転も入れる＝画面の「○回転で当選」と同じ）。当たる前は、下のボタンで出せる
+    const dry = Math.exp((n - 1) * Math.log1p(-rate));
+    if (rare(dry)) {
+      const o = dryCard(n, dry, unit, label + 'まで');
+      if (anchor !== 'overlay-box') ShareCard.auto('dry-' + (++epoch), o);
+    }
     const p = -Math.expm1(n * Math.log1p(-rate));
     if (quick && n <= QUICK_MAX_SPINS && p <= .10) {
       const o = details('good', fmt(n) + unit + 'で当たり', p, '', label + '・' + fmt(n) + unit + '以内', 'quick');
@@ -391,9 +537,13 @@ const ResultCards = (() => {
     lastSingle = row;
     single(row.chain <= 1, rate);
   }
+  const saikouOf = new WeakMap();   // 同じ結果を描き直しても、数えるのは1回（日付をまたいで前の日の出玉が「本日」に入らないように）
   function chain(n, balls, p, source, sub = '') {
+    let memo = source && saikouOf.get(source);
+    if (!memo || memo.balls !== balls) { memo = { balls, saikou: saikouRecord(balls) }; if (source) saikouOf.set(source, memo); }   // 単発も最高には数える
     if (!Number.isFinite(n) || n < 2) return '';
     const o = details('good', fmt(n) + '連チャン', p, '', '獲得出玉 ' + fmt(balls) + '発' + sub, 'chain');
+    o.renchan = n; o.saikou = memo.saikou;
     if (source && !seen.has(source)) {
       seen.add(source);
       ShareCard.auto('chain-' + (++epoch), balls >= CARD_BIG_BALLS ? { ...o, force: true } : o);

@@ -32,3 +32,17 @@ test('自動で出すのは出現率5%以下だけ', () => {
 test('onceInText', () => {
   assert.equal(card.onceInText(1 / 1100, 'RUSH'), 'RUSH約1,100回に1回');
 });
+
+// 最高出玉（オーナー 2026-12-30）
+test('最高出玉：同じ日は大きい方、日が変わると本日だけ0から', () => {
+  const { saikouNext } = require('../card.js');
+  let r = saikouNext(null, '2026-12-30', 28000);
+  assert.deepEqual(r, { day: '2026-12-30', honjitsu: 28000, kako: 28000 });
+  r = saikouNext(r, '2026-12-30', 1500);
+  assert.deepEqual(r, { day: '2026-12-30', honjitsu: 28000, kako: 28000 });
+  r = saikouNext(r, '2026-12-31', 3000);
+  assert.deepEqual(r, { day: '2026-12-31', honjitsu: 3000, kako: 28000 });
+  r = saikouNext(r, '2026-12-31', 50001);
+  assert.deepEqual(r, { day: '2026-12-31', honjitsu: 50001, kako: 50001 });
+  assert.deepEqual(saikouNext({ day: 'x', honjitsu: 'こわれた', kako: null }, 'x', NaN), { day: 'x', honjitsu: 0, kako: 0 });
+});
