@@ -12,7 +12,7 @@
   function lcd(num) {
     const d = num.replace(/\D/g, '').padStart(4, ' '), W = 250 + d.length * 134;
     const digits = [...d].map((c, i) => `<g transform="translate(${246 + i * 134} 34) skewX(-5)">` + Object.keys(SEG).map((k) => `<polygon points="${SEG[k]}" fill="${c !== ' ' && ON[c].includes(k) ? '#7ddc83' : '#272f36'}"/>`).join('') + '</g>').join('');
-    return `<svg viewBox="0 0 ${W} 248" role="img" aria-label="${num}"><rect x="2" y="2" width="${W - 4}" height="244" rx="16" fill="#050608" stroke="#3a4148" stroke-width="4"/><text x="28" y="80" font-size="46" font-weight="700" textLength="168" lengthAdjust="spacingAndGlyphs" fill="#7ddc83" font-family="sans-serif">スタート</text><text x="28" y="208" font-size="40" font-weight="700" textLength="150" lengthAdjust="spacingAndGlyphs" fill="#1f262c" font-family="sans-serif">前日最終</text>${digits}</svg>`;
+    return `<svg viewBox="0 0 ${W} 248" role="img" aria-label="${num}"><rect x="2" y="2" width="${W - 4}" height="244" rx="16" fill="#050608" stroke="#3a4148" stroke-width="4"/><text x="28" y="80" font-size="46" font-weight="700" textLength="168" lengthAdjust="spacingAndGlyphs" fill="#7ddc83" font-family="sans-serif">スタート</text><text x="28" y="156" font-size="46" font-weight="700" fill="#4c5861" font-family="sans-serif">前日</text><text x="28" y="212" font-size="46" font-weight="700" textLength="168" lengthAdjust="spacingAndGlyphs" fill="#4c5861" font-family="sans-serif">スタート</text>${digits}</svg>`;
   }
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   // 残り回数・これから回す回数・確率の説明は対象にしない
