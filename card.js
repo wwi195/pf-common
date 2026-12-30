@@ -17,7 +17,8 @@ function rankPctText(p) {
   if (v < 1 && v >= .995) return String(Math.min(0.9999, Number(v.toPrecision(4))));
   if (v >= 10) return String(Math.round(v));
   if (v >= 1) return v.toFixed(1).replace(/\.0$/, '');
-  return String(Number(v.toPrecision(2)));
+  // 0.000001%未満でも「3.5e-12」のような書き方にせず、小数で書く
+  return v > 0 ? v.toFixed(Math.min(20, 1 - Math.floor(Math.log10(v)))).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '') : '0';
 }
 
 // 運のラベル（良い：神引き/豪運/強運、悪い：伝説級の不運/地獄ハマり/不運）
