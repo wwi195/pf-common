@@ -6,6 +6,13 @@
    ・退店する／最初の画面に戻る／営業終了の「はい・いいえ」などは、キーでは押さない（DENY）
    ・押しっぱなしでは進まない。共有カードなどの窓が開いている間、文字を入れている間は効かない
    各機種の script.js・pf-auto.js より後で読む */
+/* 回転数の数字をデータカウンター風にする部品（pf-kaiten.js）を読む。スマホでも要るので、PCだけの決まりより前に置く。
+   トナラーと試作置き場（lab）では読まない */
+(function () {
+  const me = document.currentScript;
+  if (!me || location.hostname.startsWith('lab.') || /\/tonara\//.test(location.pathname)) return;
+  const s = document.createElement('script'); s.src = me.src.replace(/pf-key\.js.*$/, 'pf-kaiten.js?v=1'); document.head.appendChild(s);
+})();
 (function () {
   if (!window.matchMedia || !matchMedia('(hover: hover) and (pointer: fine)').matches) return;
 
