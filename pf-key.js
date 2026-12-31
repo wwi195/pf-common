@@ -1,6 +1,6 @@
 /* pf-key.js — PCのキーボード操作（オーナー 2026-12-29「pcのみに、全部搭載してください」）
    スペース＝進む（当たり・演出・結果の画面は進むボタン。回す画面は、最後に押した回し方でもう1回）
-   1〜4＝画面の回すボタン（左上から順）　A＝オートの開始・停止
+   1〜4＝画面の回すボタン（左上から順）　5＝RUSH終了まで　A＝オートの開始・停止
    ・マウスのある端末だけ。スマホ・タブレットでは何もしない
    ・画面に出ているボタンを代わりに押すだけなので、抽選や玉の計算には触らない。押せないボタンはキーでも押せない
    ・退店する／最初の画面に戻る／営業終了の「はい・いいえ」などは、キーでは押さない（DENY）
@@ -16,6 +16,7 @@
   yomu('pf-oshi.js?v=1');   // 続けて押した時の押し間違いを防ぐ
   if (!location.pathname.startsWith('/tonara/')) yomu('pf-fit.js?v=1');   // 画面の低いスマホで、進むボタンを画面に収める。トナラーは座席表があるので別
   if (!location.pathname.startsWith('/tonara/')) yomu('pf-ooatari.js?v=8');   // 大当たり回数のカウンター：全機種（オーナー 2026-12-30「他の機種にも広げて」）。トナラーは上の枠が低いので読まない
+  if (!location.pathname.startsWith('/tonara/')) yomu('pf-owari.js?v=1');   // RUSH中の「RUSH終了まで」のボタン（載せる機種は pf-owari.js の中に書いてある。オーナー 2026-12-31）
 })();
 (function () {
   if (!window.matchMedia || !matchMedia('(hover: hover) and (pointer: fine)').matches) return;
@@ -61,7 +62,8 @@
   function group(list) {
     const pad = list.filter((b) => b.classList.contains('pf-pad-b'));
     if (pad.length) return { pad: true, list: pad };
-    return list.some((b) => SPIN.test(text(b))) ? { pad: false, list } : null;
+    const ima = list.filter((b) => !b.classList.contains('pf-owari'));   // 「RUSH終了まで」は 5 だけ。1〜4とスペースでは押さない
+    return ima.some((b) => SPIN.test(text(b))) ? { pad: false, list: ima } : null;
   }
   const canPress = (b) => !!b && !b.disabled && !(b.classList.contains('pf-pad-b') && !b.hasAttribute('onclick')) && !(b.closest('.pf-pad') && b.closest('.pf-pad').querySelector('.pfa-count'));
   const press = (b) => { if (canPress(b)) b.click(); };
@@ -94,7 +96,7 @@
   document.addEventListener('keydown', (e) => {
     if (e.code === 'Tab') { tabbed = true; return; }
     if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || e.defaultPrevented) return;
-    const n = /^(?:Digit|Numpad)([1-4])$/.exec(e.code);
+    const n = /^(?:Digit|Numpad)([1-5])$/.exec(e.code);
     if (e.code !== 'Space' && e.code !== 'KeyA' && !n) return;
     const f = document.activeElement;
     if (f && (f.isContentEditable || /^(TEXTAREA|SELECT)$/.test(f.tagName) || (f.tagName === 'INPUT' && !/^(button|checkbox|radio)$/.test(f.type)))) return;
@@ -108,8 +110,9 @@
     if (e.code === 'KeyA') { if (auto && shown(auto)) auto.click(); return; }
     if (window.PFAuto && PFAuto.isOn()) return;   // オート中は、Aで止めてから
     if (e.code === 'Space') { space(); return; }
-    const g = group(buttons());
-    if (g) press(g.list[Number(n[1]) - 1]);
+    const list = buttons(), g = group(list);
+    if (n[1] === '5') press(list.find((b) => b.classList.contains('pf-owari')));
+    else if (g) press(g.list[Number(n[1]) - 1]);
   });
   document.addEventListener('keyup', (e) => { if (eat) { e.preventDefault(); eat = false; } });
   // 回転率などを選び終わったら、すぐキーで回せるように
