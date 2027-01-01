@@ -463,7 +463,7 @@ const ResultCards = (() => {
     const machine = Share.config().machine;
     const chance = p > 0 && p <= .5 ? '発生率 ' + rankPctText(p) + '%（' + onceInText(p, unit) + '）' : '';
     const text = [machine + ' シミュレーター', big, sub, chance, '#パチンコシミュレーター'].filter(Boolean).join('\n');
-    return { kind, big, sub, p, unit, text, event, challenge: 'パチンコ深堀ちゃんねる' };
+    return { kind, big, sub, p, unit, text, event, challenge: 'パチンコ深堀シミュレーター' };
   }
 
   function render() {
@@ -629,7 +629,7 @@ function pfMilestoneLabel(m) {
     }
     const big = pfMilestoneLabel(m);
     const sub = parts.join('　');
-    const o = { kind: 'good', big, sub, p: null, unit: '', event: 'milestone', tassei: m, challenge: 'パチンコ深堀ちゃんねる',
+    const o = { kind: 'good', big, sub, p: null, unit: '', event: 'milestone', tassei: m, challenge: 'パチンコ深堀シミュレーター',
       text: [machine + ' シミュレーター', big, sub, '#パチンコシミュレーター'].filter(Boolean).join('\n') };
     const pfAuto = window.PFAuto && window.PFAuto.isOn();
     if (pfAuto) window.PFAuto.hold();
