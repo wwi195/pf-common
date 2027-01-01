@@ -23,7 +23,7 @@
 
   const DENY = /handleTaiten|resetGame|handleEigyo|handleNextDay|pfNextDay|pfStay|handleToggle|toggle[A-Z]|Ranking|Share|handleReveal|Pick\(|handleSpecSelect|quickRush|quickStart|startGame|openSettings|doRetire|location\.|detailSetup/;
   const DENY_ID = /^(restart-btn|reset-btn|pause-btn|end-rush-btn|intro-tab-btn|tsukiyama-btn|pf-auto-btn)$/;
-  const SPIN = /^(\d+回転|高速消化|スキップ|1発撃つ|決着まで|最後まで|START|保留\d+個を一気に貯める)$/;   // 回すボタンの並び（1〜4で選べる画面）
+  const SPIN = /^(\d+回転|高速消化|スキップ|1発撃つ|決着まで|最後まで|START|スタート|保留\d+個を一気に貯める)$/;   // 回すボタンの並び（1〜4で選べる画面）
   let lastPad = 0;      // 通常時：最後に押した四角（何番目か）
   let lastRush = '';    // RUSH中：最後に押したボタンの名前
   let tabbed = false;   // Tabキーでボタンを選んでいる間は、ブラウザの動きに任せる
