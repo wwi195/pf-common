@@ -46,3 +46,10 @@ test('最高出玉：同じ日は大きい方、日が変わると本日だけ0�
   assert.deepEqual(r, { day: '2026-12-31', honjitsu: 50001, kako: 50001 });
   assert.deepEqual(saikouNext({ day: 'x', honjitsu: 'こわれた', kako: null }, 'x', NaN), { day: 'x', honjitsu: 0, kako: 0 });
 });
+
+// 記念カードの日時（オーナー 2027-01-03）
+test('記念カードの日時：分だけ2けたにそろえる', () => {
+  assert.equal(card.nichijiText(new Date(2027, 0, 3, 1, 5)), '2027/1/3 1:05');
+  assert.equal(card.nichijiText(new Date(2027, 11, 31, 23, 59)), '2027/12/31 23:59');
+  assert.equal(card.nichijiText(new Date(2027, 0, 3, 0, 0)), '2027/1/3 0:00');
+});

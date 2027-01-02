@@ -41,6 +41,11 @@ function onceInText(p, unit) {
   return `${unit ? `${unit}` : ''}約${Math.round(1 / p).toLocaleString()}回に1回`;
 }
 
+// 記念カードに書く日時：2027/1/3 1:05（スマホ・パソコンの時計）
+function nichijiText(d) {
+  return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
 // ---- 最高出玉（オーナー 2026-12-30）：機種ごとに、1回のRUSHの獲得出玉の一番を端末の中だけに覚える。day＝その日の日付、honjitsu＝その日の一番、kako＝これまでの一番 ----
 function saikouNext(old, day, balls) {
   const o = old || {}, n = Math.max(0, Math.round(balls) || 0), num = (v) => (v > 0 ? v : 0);
@@ -401,9 +406,12 @@ const ShareCard = (() => {
     roundRect(ctx, cx - ow / 2, 443, ow, 92, 46);
     ctx.fillStyle = '#ffd23a'; ctx.fill();
     ctx.fillStyle = '#4a0010'; ctx.fillText(o.obi, cx, 492);
-    const gyou = [onceInText(o.p, o.unit), o.sub].filter(Boolean).join('　');
-    ctx.font = `bold ${fit(ctx, gyou, 'bold', 32, JP, mw)}px ${JP}`;
-    ctx.fillStyle = '#fff'; ctx.fillText(gyou, cx, 566);
+    // 何回に1回か（白）と、記録した日時（金。オーナー 2027-01-03「各機種、記録した日付と時間入れるのどう？」）
+    const gyou = [onceInText(o.p, o.unit), o.sub].filter(Boolean).join('　'), hi = o.hi ? '　' + o.hi : '';
+    ctx.font = `bold ${fit(ctx, gyou + hi, 'bold', 32, JP, mw)}px ${JP}`; ctx.textAlign = 'left';
+    const gx = cx - ctx.measureText(gyou + hi).width / 2;
+    ctx.fillStyle = '#fff'; ctx.fillText(gyou, gx, 566);
+    ctx.fillStyle = '#ffe28a'; ctx.fillText(hi, gx + ctx.measureText(gyou).width, 566);
     ctx.restore();
   }
 
@@ -489,7 +497,7 @@ const ShareCard = (() => {
 })();
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { saikouNext, rankPctText, luckLabel, rankLine, onceInText, CARD_AUTO_LIMIT };
+  module.exports = { saikouNext, rankPctText, luckLabel, rankLine, onceInText, nichijiText, CARD_AUTO_LIMIT };
 }
 
 
@@ -631,7 +639,7 @@ const ResultCards = (() => {
   function kinen({ big, niji = '', ue = '', e = null, nan, p, unit = '', sub = '' }) {
     const obi = `毎日2,000回転打って${nan}に1回`;
     const text = [Share.config().machine + ' シミュレーター', [ue, big].filter(Boolean).join(' '), obi, onceInText(p, unit), '#パチンコシミュレーター'].join('\n');
-    const o = { kind: 'good', kinen: true, force: true, big, niji, ue, e, obi, p, unit, sub, text, event: 'kinen', challenge: 'パチンコ深堀シミュレーター' };
+    const o = { kind: 'good', kinen: true, force: true, big, niji, ue, e, obi, p, unit, sub, hi: nichijiText(new Date()), text, event: 'kinen', challenge: 'パチンコ深堀シミュレーター' };
     save('kinen', o);
     ShareCard.auto('kinen-' + (++epoch), o);
   }
