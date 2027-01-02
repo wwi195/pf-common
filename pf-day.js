@@ -76,6 +76,8 @@
 .pfd-select{display:block;margin:6px auto;max-width:100%;padding:6px 10px;border-radius:8px;border:1px solid rgba(128,128,128,.45);
   background:transparent;color:inherit;font:inherit;font-size:16px;text-align:center;cursor:pointer}
 .pfd-select option{color:#222}
+.pfd-yn{width:100%;max-width:300px}
+.pfd-yn>button{min-width:0;padding-left:8px;padding-right:8px;white-space:nowrap}
 #pfd-snack{max-width:520px;margin:8px auto;padding:0 6px;font-size:13px;box-sizing:border-box}
 #pfd-snack summary{cursor:pointer;padding:8px 12px;border-radius:10px;background:rgba(255,255,255,.92);color:#333;font-weight:bold}
 #pfd-snack .pfd-body{padding:8px 12px;background:rgba(255,255,255,.85);color:#333;border-radius:0 0 10px 10px;line-height:1.7}
@@ -107,6 +109,7 @@
     sel.innerHTML = '<option value="stay">このまま居座り続けますか？</option><option value="next">翌日も打ちますか？</option>';
     p.textContent = '';
     p.appendChild(sel);
+    if ([...yes.parentElement.children].some((b) => b.textContent.trim() === 'いいえ')) yes.parentElement.classList.add('pfd-yn');   // 字の幅だけで並ぶので、「いいえ」が「いい／え」と2行になっていた（2027-01-02）
     yes.removeAttribute('onclick');
     yes.addEventListener('click', () => {
       if (D.state() !== D.alertState) return;

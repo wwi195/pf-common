@@ -14,7 +14,7 @@
   const yomu = (f) => { const s = document.createElement('script'); s.async = false; s.src = me.src.replace(/pf-key\.js.*$/, f); document.head.appendChild(s); };
   yomu('pf-kaiten.js?v=2');
   yomu('pf-oshi.js?v=1');   // 続けて押した時の押し間違いを防ぐ
-  if (!location.pathname.startsWith('/tonara/')) yomu('pf-fit.js?v=1');   // 画面の低いスマホで、進むボタンを画面に収める。トナラーは座席表があるので別
+  if (!location.pathname.startsWith('/tonara/')) yomu('pf-fit.js?v=2');   // 画面の低いスマホで、進むボタンを画面に収める。トナラーは座席表があるので別
   if (!location.pathname.startsWith('/tonara/')) yomu('pf-ooatari.js?v=8');   // 大当たり回数のカウンター：全機種（オーナー 2026-12-30「他の機種にも広げて」）。トナラーは上の枠が低いので読まない
   if (!location.pathname.startsWith('/tonara/')) yomu('pf-owari.js?v=1');   // RUSH中の「RUSH終了まで」のボタン（載せる機種は pf-owari.js の中に書いてある。オーナー 2026-12-31）
 })();

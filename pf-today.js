@@ -46,7 +46,9 @@
     const hh = g.hitHistory || [];
     const old = hh.old || { chain: 0, games: 0, balls: 0 };   // 50件より前の分（card.js が残す）
     const chain = hh.reduce((a, h) => Math.max(a, h.chain || 0), old.chain);
-    const hamari = hh.reduce((a, h) => Math.max(a, h.games || 0), Math.max(g.currentSpins || 0, old.games));
+    // いま続いているハマりも、履歴と同じく「前の当たり（チャージも入れる）から」で数える。currentSpins が図柄揃いからの回転数の機種では、そのまま使うと、当たった時に最大ハマりが減っていた（2027-01-02）
+    const ima = typeof g.lastAnyHitTotal === 'number' ? g.totalSpins - g.lastAnyHitTotal : g.currentSpins || 0;
+    const hamari = hh.reduce((a, h) => Math.max(a, h.games || 0), Math.max(ima, old.games));
     const best = c.best ? c.best() : window.PFStats ? PFStats.best() : hh.reduce((a, h) => Math.max(a, h.balls || 0), Math.max(old.balls, (hh[0] && hh[0].chain == null && c.live && c.live()) || 0));
     const only = c.only ? c.only() : window.PF_RUSH_ONLY;   // RUSHから打つ時は投資なし。収支は出さない
     // 当たった直後で、突入か単発かがまだ決まっていない1回も初当たりに数える（突入率は決まった分だけで出す）
