@@ -66,7 +66,8 @@ function saikouRecord(balls) {
 const ShareCard = (() => {
   const jobs = new Map();
   const shown = new Set();
-  let timer, version = 0, matsuKinen = false;   // matsuKinen＝とっておきの記念カードが出るのを待っている間
+  let timer, version = 0, matsuKinen = '';   // matsuKinen＝記念カードが出るのを待っている間（'naga'＝とっておき、'sho'＝ショート）
+  let machi = null, ato = null;   // machi＝出るのを待っている、ふつうのカード。ato＝ショートの記念カードを閉じたあとに出すカード（月に1回の物で、いつもの結果カードを消さない）
   let seq = 0;
 
   const JP = "'Hiragino Kaku Gothic ProN','Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif";
@@ -236,19 +237,19 @@ const ShareCard = (() => {
     const bg = ctx.createLinearGradient(0, 0, W, H);
     if (good) { bg.addColorStop(0, '#1a0207'); bg.addColorStop(0.55, '#4a0614'); bg.addColorStop(1, '#14020a'); }
     else { bg.addColorStop(0, '#050a18'); bg.addColorStop(0.55, '#16224a'); bg.addColorStop(1, '#060914'); }
-    ctx.fillStyle = bg;
+    ctx.fillStyle = o.sho ? (good ? '#2b1b1c' : '#191d26') : bg;   // sho＝ショートの記念カード（約1か月に1回）。虹・光・放射線は無しで、静かな色の一色（オーナー 2027-01-03「派手さを落とす(良いも悪いも)」）
     ctx.fillRect(0, 0, W, H);
     // 中央から広がる光
     const glow = ctx.createRadialGradient(W / 2, H * 0.44, 20, W / 2, H * 0.44, W * 0.55);
     glow.addColorStop(0, good ? 'rgba(255,190,60,.38)' : 'rgba(90,150,255,.32)');
     glow.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, W, H);
+    if (!o.sho) ctx.fillRect(0, 0, W, H);
     // 放射線
     ctx.save();
     ctx.translate(W / 2, H * 0.44);
     ctx.fillStyle = good ? 'rgba(255,220,120,.06)' : 'rgba(150,190,255,.05)';
-    for (let i = 0; i < 24; i++) {
+    for (let i = 0; i < (o.sho ? 0 : 24); i++) {
       ctx.rotate(Math.PI / 12);
       ctx.beginPath();
       ctx.moveTo(0, 0);
@@ -259,8 +260,8 @@ const ShareCard = (() => {
     }
     ctx.restore();
     // 枠
-    ctx.strokeStyle = good ? 'rgba(255,200,80,.7)' : 'rgba(140,180,255,.6)';
-    ctx.lineWidth = 6;
+    ctx.strokeStyle = o.sho ? (good ? 'rgba(214,184,120,.5)' : 'rgba(160,170,190,.4)') : good ? 'rgba(255,200,80,.7)' : 'rgba(140,180,255,.6)';
+    ctx.lineWidth = o.sho ? 3 : 6;
     roundRect(ctx, 18, 18, W - 36, H - 36, 28);
     ctx.stroke();
 
@@ -304,7 +305,7 @@ const ShareCard = (() => {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     title(ctx, o.machine, ita ? W / 2 : cx, ita || seg || o.kinen ? W - 110 : mw, good);
-    if (o.kinen) { kinenNaka(ctx, o, W); ashi(ctx, o, W, H); return c; }
+    if (o.kinen) { (o.sho ? shoNaka : kinenNaka)(ctx, o, W); ashi(ctx, o, W, H); return c; }
     if (ita) saikouIta(ctx, 640, 150, 508, 390, ita);
 
     // でかい数字
@@ -416,6 +417,26 @@ const ShareCard = (() => {
     ctx.restore();
   }
 
+  // ショートの記念カードの真ん中：並びは kinenNaka と同じ。良い出来事＝落ち着いた金、最悪な出来事（kuro）＝灰色（kuro に書いた所だけ、もう少し暗く）
+  function shoNaka(ctx, o, W) {
+    const cx = W / 2, mw = W - 130, kuro = !!o.kuro, IRO = kuro ? '#b4bbc9' : '#e3c789';
+    ctx.save();
+    ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
+    ctx.font = `900 ${fit(ctx, o.ue || ' ', 900, 70, JP, mw)}px ${JP}`; ctx.fillStyle = '#eceaea'; ctx.fillText(o.ue, cx, 214);
+    const s = fit(ctx, o.big, 900, 132, NUM, mw - 40), i = kuro ? o.big.indexOf(o.kuro) : -1, j = i + (kuro ? o.kuro.length : 0);
+    ctx.font = `900 ${s}px ${NUM}`; ctx.textAlign = 'left';
+    let x = cx - ctx.measureText(o.big).width / 2;
+    (i < 0 ? [[o.big, IRO]] : [[o.big.slice(0, i), IRO], [o.kuro, '#7e8697'], [o.big.slice(j), IRO]]).forEach(([t, c]) => { ctx.fillStyle = c; ctx.fillText(t, x, 352); x += ctx.measureText(t).width; });
+    ctx.textAlign = 'center';
+    const os = fit(ctx, o.obi, 900, 52, JP, mw - 90), ow = (ctx.font = `900 ${os}px ${JP}`, ctx.measureText(o.obi).width) + 84;
+    roundRect(ctx, cx - ow / 2, 446, ow, 84, 42);
+    ctx.fillStyle = kuro ? '#2b313e' : '#46302a'; ctx.fill();
+    ctx.fillStyle = kuro ? '#d5dae4' : '#f3e2b8'; ctx.fillText(o.obi, cx, 490);
+    const gyou = [onceInText(o.p, o.unit), o.sub, o.hi].filter(Boolean).join('　');
+    ctx.font = `bold ${fit(ctx, gyou, 'bold', 32, JP, mw)}px ${JP}`; ctx.fillStyle = '#c9c6c6'; ctx.fillText(gyou, cx, 564);
+    ctx.restore();
+  }
+
   // ふかぼりちゃんの表情：上位1%以内の大当たり＝ドヤ顔、大当たり＝わーい、ハマり＝驚き
   function faceFor(o) {
     if (o.kind === 'bad') return 'odoroki';
@@ -442,7 +463,7 @@ const ShareCard = (() => {
 
   async function open(o) {
     clearTimeout(timer);
-    matsuKinen = false;
+    matsuKinen = ''; machi = ato = null;
     const active = ++version;
     if (typeof Share === 'undefined') return;
     const cfg = Share.config();
@@ -473,23 +494,37 @@ const ShareCard = (() => {
     const pfAuto = typeof window !== 'undefined' && window.PFAuto && window.PFAuto.isOn();
     const limit = pfAuto ? CARD_AUTO_LIMIT_ON_AUTO : CARD_AUTO_LIMIT;
     if ((!o.force && (!(o.p > 0) || o.p > limit)) || shown.has(key)) return;
-    if (matsuKinen && !o.kinen) return;   // とっておきの記念カードが出る直前は、ほかのカードで上書きしない（「RUSH終了まで」で結果まで進んだ時など）
+    // 記念カードが出る直前は、ほかのカードで上書きしない（「RUSH終了まで」で結果まで進んだ時など）。とっておきの方が、ショートより先
+    if (matsuKinen && !o.kinen) { if (matsuKinen === 'sho') { shown.add(key); ato = o; } return; }
+    if (matsuKinen === 'naga' && o.sho) return;
     shown.add(key);
     if (pfAuto) window.PFAuto.hold();
     clearTimeout(timer);
-    matsuKinen = !!o.kinen;
+    if (o.sho) ato = machi || ato;
+    matsuKinen = o.kinen ? (o.sho ? 'sho' : 'naga') : '';
+    machi = o.kinen ? null : o;
     timer = setTimeout(function dasu() {
       const deteru = document.getElementById('share-modal');
       if (deteru && o.kinen) { timer = setTimeout(dasu, 500); return; }   // 記念カードは、前の窓が閉じるのを待ってから出す
       if (o.kinen && window.PFAuto && window.PFAuto.isOn()) window.PFAuto.hold();
-      if (!deteru) open(o);
+      const a = o.sho ? ato : null;
+      machi = null;
+      if (!deteru) { const p = open(o), v = version; if (a) p.then(() => atode(a, v)); }
       else if (pfAuto) window.PFAuto.release();
     }, o.kinen ? 700 : 1200);
+  }
+  // ショートの記念カードを閉じたら、待っていたカードを出す（その間に、ほかのカードを開いた時・やり直した時は出さない。v＝その時の version）
+  function atode(o, v) {
+    const t = setInterval(() => {
+      if (v === version && document.getElementById('share-modal')) return;
+      clearInterval(t);
+      if (v === version) open(o).then(() => { if (window.PFAuto && window.PFAuto.isOn()) window.PFAuto.hold(); });   // 絵を作っている間にオートが動き出したら、止め直す
+    }, 100);
   }
 
   function reset() {
     clearTimeout(timer);
-    matsuKinen = false;
+    matsuKinen = ''; machi = ato = null;
     version++;
     jobs.clear();
     shown.clear();
@@ -636,12 +671,12 @@ const ResultCards = (() => {
   }
   // とっておきの記念カード：めったに起きない事を、機種ごとに1枚（オーナー 2027-01-03「こういうの、各機種に1枚ずつ入れていく」「これはオートの場合でも止めてください」）
   // その事が起きた時に、各機種から1回だけ呼ぶ。オートを止めて、自動で出す。あとから見直せるように、画面の下にボタンも残す
-  // big＝大きい字（niji＝その中で虹色にする所。kuro＝最悪な出来事の時に黒くする所で、カード全体も暗い色になる）、ue＝上に出すボーナスの名前（e＝名前の代わりの絵を返す関数）、nan＝「16年」（毎日2,000回転打った時の目安）、p・unit＝何回に1回か
-  function kinen({ big, niji = '', kuro = '', ue = '', e = null, nan, p, unit = '', sub = '' }) {
+  // big＝大きい字（niji＝その中で虹色にする所。kuro＝最悪な出来事の時に黒くする所で、カード全体も暗い色になる）、ue＝上に出すボーナスの名前（e＝名前の代わりの絵を返す関数）、nan＝「16年」（毎日2,000回転打った時の目安）、p・unit＝何回に1回か、sho＝ショート（約1か月に1回の物。静かな見た目）
+  function kinen({ big, niji = '', kuro = '', ue = '', e = null, nan, p, unit = '', sub = '', sho = false }) {
     const obi = `毎日2,000回転打って${nan}に1回`;
     const text = [Share.config().machine + ' シミュレーター', [ue, big].filter(Boolean).join(' '), obi, onceInText(p, unit), '#パチンコシミュレーター'].join('\n');
-    const o = { kind: 'good', kinen: true, force: true, big, niji, kuro, ue, e, obi, p, unit, sub, hi: nichijiText(new Date()), text, event: 'kinen', challenge: 'パチンコ深堀シミュレーター' };
-    save('kinen', o);
+    const o = { kind: 'good', kinen: true, force: true, big, niji, kuro, ue, e, obi, p, unit, sub, sho, hi: nichijiText(new Date()), text, event: 'kinen', challenge: 'パチンコ深堀シミュレーター' };
+    save(sho ? 'kinenSho' : 'kinen', o);   // ショートで、とっておきのボタンを消さない
     ShareCard.auto('kinen-' + (++epoch), o);
   }
   function slot(big, sub) {
