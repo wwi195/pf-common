@@ -227,7 +227,7 @@ const ShareCard = (() => {
   function draw(o) {
     const W = 1200;
     const H = 675;
-    const good = o.kind !== 'bad';
+    const good = o.kind !== 'bad' && !o.kuro;   // kuro＝記念カードの「最悪な出来事」（暗い色にする）
     const c = document.createElement('canvas');
     c.width = W;
     c.height = H;
@@ -373,7 +373,7 @@ const ShareCard = (() => {
   // とっておきの記念カードの真ん中（ResultCards.kinen）：上＝ボーナスの名前（絵 eImg か、文字 ue）、大きい字（niji に書いた所だけ虹色）、「毎日2,000回転打って○年に1回」の帯、何回に1回か
   const NIJI = ['#ff3b3b', '#ff9a1f', '#ffe83b', '#3be06a', '#38b6ff', '#8a5bff', '#ff4fd8', '#ff3b3b'];
   function kinenNaka(ctx, o, W) {
-    const cx = W / 2, mw = W - 130;
+    const cx = W / 2, mw = W - 130, kuro = !!o.kuro, FUCHI = kuro ? '#020614' : '#3a0008';
     ctx.save();
     ctx.lineJoin = 'round'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
     if (o.eImg) {
@@ -381,21 +381,22 @@ const ShareCard = (() => {
       ctx.drawImage(o.eImg, cx - w / 2, 204 - h / 2, w, h);
     } else if (o.ue) {
       ctx.font = `900 ${fit(ctx, o.ue, 900, 84, JP, mw)}px ${JP}`;
-      ctx.lineWidth = 14; ctx.strokeStyle = '#3a0008'; ctx.strokeText(o.ue, cx, 212);
+      ctx.lineWidth = 14; ctx.strokeStyle = FUCHI; ctx.strokeText(o.ue, cx, 212);
       ctx.fillStyle = '#fff'; ctx.fillText(o.ue, cx, 212);
     }
-    // 大きい字：金の所は濃い赤のふち、虹の所は白いふち
-    const s = fit(ctx, o.big, 900, 156, NUM, mw - 20), y = 362, i = o.niji ? o.big.indexOf(o.niji) : -1;
-    const bun = i < 0 ? [[o.big, false]] : [[o.big.slice(0, i), false], [o.niji, true], [o.big.slice(i + o.niji.length), false]];
+    // 大きい字：金の所は濃い赤のふち、虹の所は白いふち。最悪な出来事（kuro）は、その所を黒く、ほかは銀にする（オーナー 2027-01-03「750発のレインボーを暗くして、黒っぽく？／750発が連続することは最悪なことだからね」）
+    const toku = o.kuro || o.niji, s = fit(ctx, o.big, 900, 156, NUM, mw - 20), y = 362, i = toku ? o.big.indexOf(toku) : -1;
+    const bun = i < 0 ? [[o.big, false]] : [[o.big.slice(0, i), false], [toku, true], [o.big.slice(i + toku.length), false]];
     ctx.font = `900 ${s}px ${NUM}`; ctx.textAlign = 'left';
     const kin = ctx.createLinearGradient(0, y - s / 2, 0, y + s / 2);
-    [[0, '#fff8d6'], [0.45, '#ffd23a'], [1, '#e08a00']].forEach(([a, b]) => kin.addColorStop(a, b));
+    (kuro ? ['#ffffff', '#c3cbe0', '#7f8aa8'] : ['#fff8d6', '#ffd23a', '#e08a00']).forEach((h, j) => kin.addColorStop([0, 0.45, 1][j], h));
     let x = cx - ctx.measureText(o.big).width / 2;
     bun.filter(([t]) => t).map(([t, n]) => { const w = ctx.measureText(t).width, r = { t, n, x, w }; x += w; return r; }).forEach((r, k, L) => {
       let g = kin;
-      if (r.n) { g = ctx.createLinearGradient(r.x, 0, r.x + r.w, 0); NIJI.forEach((h, j) => g.addColorStop(j / (NIJI.length - 1), h)); }
-      ctx.shadowColor = r.n ? 'rgba(255,255,255,.75)' : 'rgba(255,170,0,.8)'; ctx.shadowBlur = 30;
-      ctx.lineWidth = r.n ? 18 : 16; ctx.strokeStyle = r.n ? '#fff' : '#3a0008'; ctx.strokeText(r.t, r.x, y);
+      if (r.n && kuro) { g = ctx.createLinearGradient(0, y - s / 2, 0, y + s / 2); ['#5b5b6b', '#1d1d26', '#000000'].forEach((h, j) => g.addColorStop(j / 2, h)); }
+      else if (r.n) { g = ctx.createLinearGradient(r.x, 0, r.x + r.w, 0); NIJI.forEach((h, j) => g.addColorStop(j / (NIJI.length - 1), h)); }
+      ctx.shadowColor = kuro ? (r.n ? 'rgba(150,70,255,.95)' : 'rgba(90,110,180,.6)') : r.n ? 'rgba(255,255,255,.75)' : 'rgba(255,170,0,.8)'; ctx.shadowBlur = 30;
+      ctx.lineWidth = r.n ? (kuro ? 12 : 18) : 16; ctx.strokeStyle = r.n ? (kuro ? '#c9c2e0' : '#fff') : FUCHI; ctx.strokeText(r.t, r.x, y);
       ctx.shadowBlur = 0; ctx.fillStyle = g;
       r.nuru = () => { ctx.fillStyle = g; ctx.fillText(r.t, r.x, y); };
       if (k === L.length - 1) L.forEach((q) => q.nuru());   // ふちを全部描いてから、字を塗る（となりの字にふちがかからないように）
@@ -404,8 +405,8 @@ const ShareCard = (() => {
     ctx.textAlign = 'center';
     const os = fit(ctx, o.obi, 900, 60, JP, mw - 90), ow = (ctx.font = `900 ${os}px ${JP}`, ctx.measureText(o.obi).width) + 84;
     roundRect(ctx, cx - ow / 2, 443, ow, 92, 46);
-    ctx.fillStyle = '#ffd23a'; ctx.fill();
-    ctx.fillStyle = '#4a0010'; ctx.fillText(o.obi, cx, 492);
+    ctx.fillStyle = kuro ? '#d8e4ff' : '#ffd23a'; ctx.fill();
+    ctx.fillStyle = kuro ? '#0b1638' : '#4a0010'; ctx.fillText(o.obi, cx, 492);
     // 何回に1回か（白）と、記録した日時（金。オーナー 2027-01-03「各機種、記録した日付と時間入れるのどう？」）
     const gyou = [onceInText(o.p, o.unit), o.sub].filter(Boolean).join('　'), hi = o.hi ? '　' + o.hi : '';
     ctx.font = `bold ${fit(ctx, gyou + hi, 'bold', 32, JP, mw)}px ${JP}`; ctx.textAlign = 'left';
@@ -635,11 +636,11 @@ const ResultCards = (() => {
   }
   // とっておきの記念カード：めったに起きない事を、機種ごとに1枚（オーナー 2027-01-03「こういうの、各機種に1枚ずつ入れていく」「これはオートの場合でも止めてください」）
   // その事が起きた時に、各機種から1回だけ呼ぶ。オートを止めて、自動で出す。あとから見直せるように、画面の下にボタンも残す
-  // big＝大きい字（niji＝その中で虹色にする所）、ue＝上に出すボーナスの名前（e＝名前の代わりの絵を返す関数）、nan＝「16年」（毎日2,000回転打った時の目安）、p・unit＝何回に1回か
-  function kinen({ big, niji = '', ue = '', e = null, nan, p, unit = '', sub = '' }) {
+  // big＝大きい字（niji＝その中で虹色にする所。kuro＝最悪な出来事の時に黒くする所で、カード全体も暗い色になる）、ue＝上に出すボーナスの名前（e＝名前の代わりの絵を返す関数）、nan＝「16年」（毎日2,000回転打った時の目安）、p・unit＝何回に1回か
+  function kinen({ big, niji = '', kuro = '', ue = '', e = null, nan, p, unit = '', sub = '' }) {
     const obi = `毎日2,000回転打って${nan}に1回`;
     const text = [Share.config().machine + ' シミュレーター', [ue, big].filter(Boolean).join(' '), obi, onceInText(p, unit), '#パチンコシミュレーター'].join('\n');
-    const o = { kind: 'good', kinen: true, force: true, big, niji, ue, e, obi, p, unit, sub, hi: nichijiText(new Date()), text, event: 'kinen', challenge: 'パチンコ深堀シミュレーター' };
+    const o = { kind: 'good', kinen: true, force: true, big, niji, kuro, ue, e, obi, p, unit, sub, hi: nichijiText(new Date()), text, event: 'kinen', challenge: 'パチンコ深堀シミュレーター' };
     save('kinen', o);
     ShareCard.auto('kinen-' + (++epoch), o);
   }
