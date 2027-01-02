@@ -61,7 +61,7 @@ function saikouRecord(balls) {
 const ShareCard = (() => {
   const jobs = new Map();
   const shown = new Set();
-  let timer, version = 0;
+  let timer, version = 0, matsuKinen = false;   // matsuKinen＝とっておきの記念カードが出るのを待っている間
   let seq = 0;
 
   const JP = "'Hiragino Kaku Gothic ProN','Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif";
@@ -298,7 +298,8 @@ const ShareCard = (() => {
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    title(ctx, o.machine, ita ? W / 2 : cx, ita || seg ? W - 110 : mw, good);
+    title(ctx, o.machine, ita ? W / 2 : cx, ita || seg || o.kinen ? W - 110 : mw, good);
+    if (o.kinen) { kinenNaka(ctx, o, W); ashi(ctx, o, W, H); return c; }
     if (ita) saikouIta(ctx, 640, 150, 508, 390, ita);
 
     // でかい数字
@@ -346,7 +347,12 @@ const ShareCard = (() => {
     ctx.font = `bold ${ls}px ${JP}`;
     ctx.fillText(lines.join('　'), cx, y);
 
-    // 下：URLと挑戦の一言
+    ashi(ctx, o, W, H);
+    return c;
+  }
+
+  // 下：URLと挑戦の一言
+  function ashi(ctx, o, W, H) {
     ctx.fillStyle = 'rgba(0,0,0,.45)';
     ctx.fillRect(24, H - 86, W - 48, 62);
     const foot = o.challenge || 'あなたも挑戦 →';
@@ -357,7 +363,48 @@ const ShareCard = (() => {
     ctx.textAlign = 'right';
     ctx.fillStyle = '#9fd0ff';
     ctx.fillText(o.urlText || '', W - 56, H - 55);
-    return c;
+  }
+
+  // とっておきの記念カードの真ん中（ResultCards.kinen）：上＝ボーナスの名前（絵 eImg か、文字 ue）、大きい字（niji に書いた所だけ虹色）、「毎日2,000回転打って○年に1回」の帯、何回に1回か
+  const NIJI = ['#ff3b3b', '#ff9a1f', '#ffe83b', '#3be06a', '#38b6ff', '#8a5bff', '#ff4fd8', '#ff3b3b'];
+  function kinenNaka(ctx, o, W) {
+    const cx = W / 2, mw = W - 130;
+    ctx.save();
+    ctx.lineJoin = 'round'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
+    if (o.eImg) {
+      const k = Math.min(172 / o.eImg.height, mw / o.eImg.width), w = o.eImg.width * k, h = o.eImg.height * k;
+      ctx.drawImage(o.eImg, cx - w / 2, 204 - h / 2, w, h);
+    } else if (o.ue) {
+      ctx.font = `900 ${fit(ctx, o.ue, 900, 84, JP, mw)}px ${JP}`;
+      ctx.lineWidth = 14; ctx.strokeStyle = '#3a0008'; ctx.strokeText(o.ue, cx, 212);
+      ctx.fillStyle = '#fff'; ctx.fillText(o.ue, cx, 212);
+    }
+    // 大きい字：金の所は濃い赤のふち、虹の所は白いふち
+    const s = fit(ctx, o.big, 900, 156, NUM, mw - 20), y = 362, i = o.niji ? o.big.indexOf(o.niji) : -1;
+    const bun = i < 0 ? [[o.big, false]] : [[o.big.slice(0, i), false], [o.niji, true], [o.big.slice(i + o.niji.length), false]];
+    ctx.font = `900 ${s}px ${NUM}`; ctx.textAlign = 'left';
+    const kin = ctx.createLinearGradient(0, y - s / 2, 0, y + s / 2);
+    [[0, '#fff8d6'], [0.45, '#ffd23a'], [1, '#e08a00']].forEach(([a, b]) => kin.addColorStop(a, b));
+    let x = cx - ctx.measureText(o.big).width / 2;
+    bun.filter(([t]) => t).map(([t, n]) => { const w = ctx.measureText(t).width, r = { t, n, x, w }; x += w; return r; }).forEach((r, k, L) => {
+      let g = kin;
+      if (r.n) { g = ctx.createLinearGradient(r.x, 0, r.x + r.w, 0); NIJI.forEach((h, j) => g.addColorStop(j / (NIJI.length - 1), h)); }
+      ctx.shadowColor = r.n ? 'rgba(255,255,255,.75)' : 'rgba(255,170,0,.8)'; ctx.shadowBlur = 30;
+      ctx.lineWidth = r.n ? 18 : 16; ctx.strokeStyle = r.n ? '#fff' : '#3a0008'; ctx.strokeText(r.t, r.x, y);
+      ctx.shadowBlur = 0; ctx.fillStyle = g;
+      r.nuru = () => { ctx.fillStyle = g; ctx.fillText(r.t, r.x, y); };
+      if (k === L.length - 1) L.forEach((q) => q.nuru());   // ふちを全部描いてから、字を塗る（となりの字にふちがかからないように）
+    });
+    // 帯
+    ctx.textAlign = 'center';
+    const os = fit(ctx, o.obi, 900, 60, JP, mw - 90), ow = (ctx.font = `900 ${os}px ${JP}`, ctx.measureText(o.obi).width) + 84;
+    roundRect(ctx, cx - ow / 2, 443, ow, 92, 46);
+    ctx.fillStyle = '#ffd23a'; ctx.fill();
+    ctx.fillStyle = '#4a0010'; ctx.fillText(o.obi, cx, 492);
+    const gyou = [onceInText(o.p, o.unit), o.sub].filter(Boolean).join('　');
+    ctx.font = `bold ${fit(ctx, gyou, 'bold', 32, JP, mw)}px ${JP}`;
+    ctx.fillStyle = '#fff'; ctx.fillText(gyou, cx, 566);
+    ctx.restore();
   }
 
   // ふかぼりちゃんの表情：上位1%以内の大当たり＝ドヤ顔、大当たり＝わーい、ハマり＝驚き
@@ -386,12 +433,14 @@ const ShareCard = (() => {
 
   async function open(o) {
     clearTimeout(timer);
+    matsuKinen = false;
     const active = ++version;
     if (typeof Share === 'undefined') return;
     const cfg = Share.config();
     const urlText = cfg.url.replace(/^https?:\/\//, '').replace(/\/$/, '');
-    const faceImg = o.saikou || segOf(o) ? null : await loadFace(faceFor(o));
-    const canvas = draw({ ...o, machine: o.machine || cfg.machine, urlText, faceImg, say: faceImg ? sayFor(o) : '' });
+    const faceImg = o.saikou || o.kinen || segOf(o) ? null : await loadFace(faceFor(o));
+    const eImg = o.e ? await Promise.resolve().then(o.e).catch(() => null) : null;   // 記念カードの絵。読めなくても、文字でカードは出す
+    const canvas = draw({ ...o, eImg, machine: o.machine || cfg.machine, urlText, faceImg, say: faceImg ? sayFor(o) : '' });
     const blob = await new Promise((res) => canvas.toBlob(res, 'image/png'));
     if (active === version && blob) Share.openImages([blob], o.text);
   }
@@ -415,17 +464,23 @@ const ShareCard = (() => {
     const pfAuto = typeof window !== 'undefined' && window.PFAuto && window.PFAuto.isOn();
     const limit = pfAuto ? CARD_AUTO_LIMIT_ON_AUTO : CARD_AUTO_LIMIT;
     if ((!o.force && (!(o.p > 0) || o.p > limit)) || shown.has(key)) return;
+    if (matsuKinen && !o.kinen) return;   // とっておきの記念カードが出る直前は、ほかのカードで上書きしない（「RUSH終了まで」で結果まで進んだ時など）
     shown.add(key);
     if (pfAuto) window.PFAuto.hold();
     clearTimeout(timer);
-    timer = setTimeout(() => {
-      if (!document.getElementById('share-modal')) open(o);
+    matsuKinen = !!o.kinen;
+    timer = setTimeout(function dasu() {
+      const deteru = document.getElementById('share-modal');
+      if (deteru && o.kinen) { timer = setTimeout(dasu, 500); return; }   // 記念カードは、前の窓が閉じるのを待ってから出す
+      if (o.kinen && window.PFAuto && window.PFAuto.isOn()) window.PFAuto.hold();
+      if (!deteru) open(o);
       else if (pfAuto) window.PFAuto.release();
-    }, 1200);
+    }, o.kinen ? 700 : 1200);
   }
 
   function reset() {
     clearTimeout(timer);
+    matsuKinen = false;
     version++;
     jobs.clear();
     shown.clear();
@@ -570,12 +625,22 @@ const ResultCards = (() => {
     }
     return ShareCard.button(o);
   }
+  // とっておきの記念カード：めったに起きない事を、機種ごとに1枚（オーナー 2027-01-03「こういうの、各機種に1枚ずつ入れていく」「これはオートの場合でも止めてください」）
+  // その事が起きた時に、各機種から1回だけ呼ぶ。オートを止めて、自動で出す。あとから見直せるように、画面の下にボタンも残す
+  // big＝大きい字（niji＝その中で虹色にする所）、ue＝上に出すボーナスの名前（e＝名前の代わりの絵を返す関数）、nan＝「16年」（毎日2,000回転打った時の目安）、p・unit＝何回に1回か
+  function kinen({ big, niji = '', ue = '', e = null, nan, p, unit = '', sub = '' }) {
+    const obi = `毎日2,000回転打って${nan}に1回`;
+    const text = [Share.config().machine + ' シミュレーター', [ue, big].filter(Boolean).join(' '), obi, onceInText(p, unit), '#パチンコシミュレーター'].join('\n');
+    const o = { kind: 'good', kinen: true, force: true, big, niji, ue, e, obi, p, unit, sub, text, event: 'kinen', challenge: 'パチンコ深堀シミュレーター' };
+    save('kinen', o);
+    ShareCard.auto('kinen-' + (++epoch), o);
+  }
   function slot(big, sub) {
     anchor = 'winDisplay';
     save('slot', details('good', big, null, '', sub, 'slot'));
   }
   function mount(id) { anchor = id; }
-  return { reset, chain, hit, drought, single, flash, history, streak, slot, mount, render };
+  return { reset, chain, hit, drought, single, flash, history, streak, kinen, slot, mount, render };
 })();
 
 // ---- RUSH結果の画面：主役は上の「結果カード」。画面の写し（元の「結果を共有」）は「詳細結果を出す」にして、下に小さく置く（オーナー 2026-12-30） ----
